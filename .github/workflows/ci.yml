@@ -184,7 +184,7 @@ jobs:
         run: flutter build apk --release --dart-define=APP_ENV=production
 
       - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: upprism-release.apk
           path: build/app/outputs/flutter-apk/app-release.apk
