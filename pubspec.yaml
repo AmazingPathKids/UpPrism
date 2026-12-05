@@ -35,8 +35,8 @@ dependencies:
   hive_flutter: ^1.1.0
   
   # Authentication
-  firebase_core: ^4.15.2
-  firebase_auth: ^6.0.2
+  firebase_core: ^5.2.0
+  firebase_auth: ^7.1.0
   google_sign_in: ^7.2.0
   crypto: ^3.0.6
   app_links: ^7.2.2
