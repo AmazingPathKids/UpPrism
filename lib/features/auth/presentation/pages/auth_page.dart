@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import '../../../../core/monitoring/analytics_event.dart';
 import '../../../../core/monitoring/analytics_service.dart';
@@ -26,9 +28,9 @@ import '../widgets/auth_layout.dart';
 /// Create account / Sign in (deck 2-5 and 2-7).
 ///
 /// FT-011 owns Create account and the unverified-email path out of Sign in
-/// (A-02 → code screen); FT-012 owns Continue with Google on both tabs.
-/// The rest of Sign in is FT-014 and Apple is FT-013; they keep their
-/// existing behaviour here, only restyled.
+/// (A-02 → code screen); FT-012 owns Continue with Google and FT-013
+/// Continue with Apple (iOS only) on both tabs. The rest of Sign in is
+/// FT-014; it keeps its existing behaviour here, only restyled.
 class AuthPage extends ConsumerStatefulWidget {
   final String? email;
   final bool initialIsSignUp;
@@ -235,7 +237,21 @@ class _AuthPageState extends ConsumerState<AuthPage> {
 
   /// FT-012. Cancel returns quietly (A-05); a failure shows inline with
   /// the email form still right there as the fallback (A-06).
-  Future<void> _googleSignIn() async {
+  Future<void> _googleSignIn() => _providerSignIn(
+    'google',
+    () => ref.read(authGatewayProvider).signInWithGoogle(),
+  );
+
+  /// FT-013, iOS only. Same handling as Google.
+  Future<void> _appleSignIn() => _providerSignIn(
+    'apple',
+    () => ref.read(authGatewayProvider).signInWithApple(),
+  );
+
+  Future<void> _providerSignIn(
+    String method,
+    Future<ProviderOutcome> Function() signIn,
+  ) async {
     if (_busy) return;
     FocusScope.of(context).unfocus();
     setState(() {
@@ -244,7 +260,7 @@ class _AuthPageState extends ConsumerState<AuthPage> {
       _notice = null;
     });
     try {
-      final outcome = await ref.read(authGatewayProvider).signInWithGoogle();
+      final outcome = await signIn();
       if (!mounted) return;
       switch (outcome) {
         case ProviderOutcome.cancelled:
@@ -253,13 +269,13 @@ class _AuthPageState extends ConsumerState<AuthPage> {
           await completeAuthHandoff(
             context,
             ref,
-            event: const SignupCompleted(method: 'google'),
+            event: SignupCompleted(method: method),
           );
         case ProviderOutcome.signedIn:
           await completeAuthHandoff(
             context,
             ref,
-            event: const SigninCompleted(method: 'google'),
+            event: SigninCompleted(method: method),
           );
       }
     } on AuthFailure catch (f) {
@@ -267,13 +283,6 @@ class _AuthPageState extends ConsumerState<AuthPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  void _appleSignIn() {
-    setState(() {
-      _errors.clear();
-      _notice = 'Sign in with Apple is coming soon.';
-    });
   }
 
   // ── UI ─────────────────────────────────────────────────────────────────────
@@ -345,10 +354,14 @@ class _AuthPageState extends ConsumerState<AuthPage> {
                                   label: 'Continue with Google',
                                   onPressed: _busy ? null : _googleSignIn,
                                 ),
-                                const SizedBox(height: AppSpacing.space3),
-                                _AppleButton(
-                                  onPressed: _busy ? null : _appleSignIn,
-                                ),
+                                // Apple sign-in is iOS only for launch.
+                                if (defaultTargetPlatform ==
+                                    TargetPlatform.iOS) ...[
+                                  const SizedBox(height: AppSpacing.space3),
+                                  _AppleButton(
+                                    onPressed: _busy ? null : _appleSignIn,
+                                  ),
+                                ],
                                 _TabSwitch(
                                   isSignUp: _isSignUp,
                                   child: _isSignUp
@@ -762,8 +775,10 @@ class _OrDivider extends ConsumerWidget {
   }
 }
 
-/// Apple's button is black in both themes (their guidelines), so it isn't
-/// an [AppButton] variant.
+/// Apple's button is black with the Apple logo in both themes (their
+/// guidelines), so it isn't an [AppButton] variant. Text and size match the
+/// Google button above it rather than the package's own button, whose
+/// text scales with height.
 class _AppleButton extends StatelessWidget {
   final VoidCallback? onPressed;
 
@@ -788,10 +803,27 @@ class _AppleButton extends StatelessWidget {
                   horizontal: AppSpacing.space4,
                   vertical: AppSpacing.space3,
                 ),
-                child: Text(
-                  'Continue with Apple',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.typeButton.copyWith(color: Colors.white),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const SizedBox(
+                      width: 16,
+                      height: 20,
+                      child: CustomPaint(
+                        painter: AppleLogoPainter(color: Colors.white),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.space2),
+                    Flexible(
+                      child: Text(
+                        'Continue with Apple',
+                        textAlign: TextAlign.center,
+                        style: AppTypography.typeButton.copyWith(
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

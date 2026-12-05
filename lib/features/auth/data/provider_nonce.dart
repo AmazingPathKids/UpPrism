@@ -3,23 +3,23 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 
-/// A one-time nonce for a Google sign-in attempt.
+/// A one-time nonce for a Google or Apple sign-in attempt.
 ///
-/// Google puts [hashed] in the ID token it issues; Supabase is given [raw]
+/// The provider puts [hashed] in the ID token it issues; Supabase is given [raw]
 /// and checks that sha256(raw) matches the token's nonce claim. A token
 /// lifted from somewhere else can't be replayed without the raw value,
 /// which never leaves this attempt.
-class GoogleNonce {
+class ProviderNonce {
   final String raw;
   final String hashed;
 
-  GoogleNonce._(this.raw) : hashed = hash(raw);
+  ProviderNonce._(this.raw) : hashed = hash(raw);
 
   /// 32 random bytes from the platform's secure generator.
-  factory GoogleNonce.generate([Random? random]) {
+  factory ProviderNonce.generate([Random? random]) {
     final rng = random ?? Random.secure();
     final bytes = List<int>.generate(32, (_) => rng.nextInt(256));
-    return GoogleNonce._(base64Url.encode(bytes).replaceAll('=', ''));
+    return ProviderNonce._(base64Url.encode(bytes).replaceAll('=', ''));
   }
 
   static String hash(String raw) => sha256.convert(utf8.encode(raw)).toString();

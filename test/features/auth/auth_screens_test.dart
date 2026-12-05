@@ -565,4 +565,137 @@ void main() {
       await tester.pumpAndSettle();
     });
   });
+
+  group('Continue with Apple', () {
+    final iOS = TargetPlatformVariant.only(TargetPlatform.iOS);
+
+    Future<_Host> open(WidgetTester tester, String route, [_Host? host]) async {
+      host ??= _Host();
+      await tester.pumpWidget(host.build(route));
+      await tester.pumpAndSettle();
+      return host;
+    }
+
+    Future<void> tapApple(WidgetTester tester) async {
+      final button = find.text('Continue with Apple');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await tester.pump();
+    }
+
+    testWidgets('is not offered off iOS', (tester) async {
+      for (final route in [AppRoutes.signUp, AppRoutes.signIn]) {
+        await open(tester, route);
+        expect(find.text('Continue with Apple'), findsNothing);
+        expect(find.text('Continue with Google'), findsOneWidget);
+      }
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    for (final route in [AppRoutes.signUp, AppRoutes.signIn]) {
+      testWidgets('signs in and goes Home from $route', (tester) async {
+        final host = await open(tester, route);
+
+        await tapApple(tester);
+        await tester.pumpAndSettle();
+
+        expect(host.gateway.appleCalls, 1);
+        expect(host.gateway.googleCalls, 0);
+        expect(host.location, AppRoutes.home);
+        expect(host.analytics.events, contains('signin_completed'));
+      }, variant: iOS);
+    }
+
+    testWidgets('a brand-new Apple account is recorded as a sign-up', (
+      tester,
+    ) async {
+      final host = await open(
+        tester,
+        AppRoutes.signUp,
+        _Host()..gateway.appleOutcome = ProviderOutcome.signedUp,
+      );
+
+      await tapApple(tester);
+      await tester.pumpAndSettle();
+
+      expect(host.location, AppRoutes.home);
+      expect(host.analytics.events, contains('signup_completed'));
+      expect(host.analytics.events, isNot(contains('signin_completed')));
+    }, variant: iOS);
+
+    testWidgets('cancelling returns quietly and Apple can be tried again', (
+      tester,
+    ) async {
+      final host = await open(
+        tester,
+        AppRoutes.signIn,
+        _Host()..gateway.appleOutcome = ProviderOutcome.cancelled,
+      );
+
+      await tapApple(tester);
+      await tester.pumpAndSettle();
+
+      expect(host.location, AppRoutes.signIn);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text(AuthFailure.providerFailed.message), findsNothing);
+
+      await tapApple(tester);
+      await tester.pumpAndSettle();
+      expect(host.gateway.appleCalls, 2);
+    }, variant: iOS);
+
+    testWidgets('a provider failure (A-06) shows inline and can be retried', (
+      tester,
+    ) async {
+      final host = await open(
+        tester,
+        AppRoutes.signIn,
+        _Host()..gateway.appleFailure = AuthFailure.providerFailed,
+      );
+
+      await tapApple(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text(AuthFailure.providerFailed.message), findsOneWidget);
+      expect(host.location, AppRoutes.signIn);
+
+      host.gateway.appleFailure = null;
+      await tapApple(tester);
+      await tester.pumpAndSettle();
+      expect(host.location, AppRoutes.home);
+    }, variant: iOS);
+
+    testWidgets('no connection shows the network message', (tester) async {
+      final host = await open(
+        tester,
+        AppRoutes.signUp,
+        _Host()..gateway.appleFailure = AuthFailure.network,
+      );
+
+      await tapApple(tester);
+      await tester.pumpAndSettle();
+
+      expect(find.text(AuthFailure.network.message), findsOneWidget);
+      expect(host.location, AppRoutes.signUp);
+    }, variant: iOS);
+
+    testWidgets('while Apple is open, Google and Apple start nothing else', (
+      tester,
+    ) async {
+      final host = await open(
+        tester,
+        AppRoutes.signIn,
+        _Host()..gateway.pendingApple = Completer<ProviderOutcome>(),
+      );
+
+      await tapApple(tester);
+      await tester.tap(find.text('Continue with Apple'), warnIfMissed: false);
+      await tester.tap(find.text('Continue with Google'), warnIfMissed: false);
+      await tester.pump();
+      expect(host.gateway.appleCalls, 1);
+      expect(host.gateway.googleCalls, 0);
+
+      host.gateway.pendingApple!.complete(ProviderOutcome.cancelled);
+      await tester.pumpAndSettle();
+    }, variant: iOS);
+  });
 }

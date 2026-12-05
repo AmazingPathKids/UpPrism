@@ -7,7 +7,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:upprism/features/auth/data/auth_gateway.dart';
-import 'package:upprism/features/auth/data/google_nonce.dart';
+import 'package:upprism/features/auth/data/provider_nonce.dart';
 import 'package:upprism/features/auth/domain/auth_failure.dart';
 
 User _user({required String createdAt, String? lastSignInAt}) => User(
@@ -20,25 +20,25 @@ User _user({required String createdAt, String? lastSignInAt}) => User(
 );
 
 void main() {
-  group('GoogleNonce', () {
-    test('Google gets sha256 of the raw value Supabase gets', () {
-      final nonce = GoogleNonce.generate();
+  group('ProviderNonce', () {
+    test('the provider gets sha256 of the raw value Supabase gets', () {
+      final nonce = ProviderNonce.generate();
       expect(nonce.hashed, sha256.convert(nonce.raw.codeUnits).toString());
       expect(nonce.hashed, isNot(nonce.raw));
       expect(nonce.hashed, hasLength(64));
     });
 
     test('each attempt gets a different, URL-safe raw nonce', () {
-      final a = GoogleNonce.generate();
-      final b = GoogleNonce.generate();
+      final a = ProviderNonce.generate();
+      final b = ProviderNonce.generate();
       expect(a.raw, isNot(b.raw));
       expect(a.raw, matches(RegExp(r'^[A-Za-z0-9_-]{43}$')));
     });
 
     test('is deterministic for a seeded generator (sanity)', () {
       expect(
-        GoogleNonce.generate(Random(1)).raw,
-        GoogleNonce.generate(Random(1)).raw,
+        ProviderNonce.generate(Random(1)).raw,
+        ProviderNonce.generate(Random(1)).raw,
       );
     });
   });

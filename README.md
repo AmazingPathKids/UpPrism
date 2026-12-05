@@ -223,6 +223,37 @@ first (so nobody can pre-register someone else's address), and the parent
 continues with Google. Creating an email account for an address already
 used with Google shows A-04 ("An account may already exist").
 
+### Sign in with Apple (FT-013)
+
+iOS only for launch: the button isn't shown on Android. The app uses the
+native Apple sheet (`sign_in_with_apple`) and hands the identity token to
+Supabase (`signInWithIdToken`), with the same per-attempt nonce as Google.
+Native iOS needs no Services ID, key or secret.
+
+1. **Apple Developer → Identifiers → `com.upprism.app`** (team
+   `78J8XP63GB`): tick **Sign in with Apple**. The app already carries the
+   entitlement (`ios/Runner/Runner.entitlements`).
+2. **Supabase → Authentication → Sign In / Providers → Apple**: enabled,
+   with `com.upprism.app` in **Client IDs**. The secret key fields are only
+   for web/Android OAuth and can stay empty. Leave **Skip nonce check**
+   off.
+3. Simulator: sign in to an Apple ID under **Settings** first, or the sheet
+   can't complete.
+
+Apple sends the parent's name only the first time they authorize the app,
+and never inside the token. The app saves it to the user's metadata right
+after sign-in, and the `on_auth_user_metadata_updated` trigger copies it
+into `profiles.display_name` while that's still empty. To test the first
+run again, remove UpPrism under **Settings → Apple ID → Sign-In & Security
+→ Sign in with Apple**.
+
+If the parent picks **Hide My Email**, the account's email is an
+`@privaterelay.appleid.com` address. To reach it, the sending domain has
+to be registered under Apple Developer → **Services → Sign in with Apple
+for Email Communication**. Account linking works as for Google: a shared
+real email links to the same user, a relay address won't match an
+existing account.
+
 ## 📁 **Project Structure**
 
 ```

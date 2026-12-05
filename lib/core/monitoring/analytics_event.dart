@@ -40,7 +40,7 @@ class SignupStarted extends AnalyticsEvent {
 
 class SignupCompleted extends AnalyticsEvent {
   const SignupCompleted({required this.method});
-  final String method; // 'email' | 'google'
+  final String method; // 'email' | 'google' | 'apple'
   @override
   String get name => 'signup_completed';
   @override
@@ -49,7 +49,7 @@ class SignupCompleted extends AnalyticsEvent {
 
 class SigninCompleted extends AnalyticsEvent {
   const SigninCompleted({required this.method});
-  final String method; // 'email' | 'google'
+  final String method; // 'email' | 'google' | 'apple'
   @override
   String get name => 'signin_completed';
   @override

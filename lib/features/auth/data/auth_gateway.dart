@@ -3,13 +3,14 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_sign_in/google_sign_in.dart';
+import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../core/api/api_client.dart';
 import '../../../core/config/app_config.dart';
 import '../../../core/services/supabase_service.dart';
 import '../domain/auth_failure.dart';
-import 'google_nonce.dart';
+import 'provider_nonce.dart';
 
 /// What happened after Create account.
 enum SignUpOutcome {
@@ -20,15 +21,17 @@ enum SignUpOutcome {
   signedIn,
 }
 
-/// What happened after Continue with Google.
+/// What happened after Continue with Google / Apple.
 enum ProviderOutcome {
-  /// First time this Google account was used: a new UpPrism account.
+  /// First time this Google or Apple account was used: a new UpPrism
+  /// account.
   signedUp,
 
-  /// An existing account (Google before, or the same verified email).
+  /// An existing account (same provider before, or the same verified
+  /// email).
   signedIn,
 
-  /// The parent closed the Google sheet. Not an error (A-05).
+  /// The parent closed the Google or Apple sheet. Not an error (A-05).
   cancelled,
 }
 
@@ -57,6 +60,10 @@ abstract class AuthGateway {
   /// Native Google sign-in exchanged for a Supabase session (FT-012).
   /// Throws [AuthFailure.providerFailed] (A-06) or [AuthFailure.network].
   Future<ProviderOutcome> signInWithGoogle();
+
+  /// Native Sign in with Apple exchanged for a Supabase session (FT-013).
+  /// iOS only. Same failures as [signInWithGoogle].
+  Future<ProviderOutcome> signInWithApple();
 
   String? get currentUserId;
 }
@@ -150,7 +157,7 @@ class SupabaseAuthGateway implements AuthGateway {
     final google = GoogleSignIn.instance;
     // A fresh nonce per attempt. initialize() only stores its config on
     // iOS and Android, so calling it again for each attempt is safe.
-    final nonce = GoogleNonce.generate();
+    final nonce = ProviderNonce.generate();
     final String idToken;
     try {
       await google.initialize(
@@ -212,6 +219,82 @@ class SupabaseAuthGateway implements AuthGateway {
   }
 
   @override
+  Future<ProviderOutcome> signInWithApple() async {
+    final nonce = ProviderNonce.generate();
+    final AuthorizationCredentialAppleID credential;
+    try {
+      credential = await SignInWithApple.getAppleIDCredential(
+        scopes: [
+          AppleIDAuthorizationScopes.email,
+          AppleIDAuthorizationScopes.fullName,
+        ],
+        nonce: nonce.hashed,
+      );
+    } on SignInWithAppleAuthorizationException catch (e) {
+      final failure = appleFailureFor(e.code);
+      if (failure == null) return ProviderOutcome.cancelled;
+      debugPrint('Apple sign-in failed: ${e.code.name} ${e.message}');
+      throw failure;
+    } catch (e) {
+      debugPrint('Apple sign-in failed: ${e.runtimeType}: $e');
+      throw AuthFailure.providerFailed;
+    }
+
+    final idToken = credential.identityToken;
+    if (idToken == null) {
+      debugPrint('Apple sign-in returned no identity token');
+      throw AuthFailure.providerFailed;
+    }
+
+    final AuthResponse res;
+    try {
+      res = await _auth.signInWithIdToken(
+        provider: OAuthProvider.apple,
+        idToken: idToken,
+        nonce: nonce.raw,
+      );
+      await _storeToken(res.session);
+    } on AuthRetryableFetchException catch (e) {
+      debugPrint('Apple token exchange could not reach Supabase: $e');
+      throw AuthFailure.network;
+    } on AuthException catch (e) {
+      debugPrint(
+        'Supabase rejected the Apple token: '
+        '${e.code ?? e.statusCode} ${e.message}',
+      );
+      throw AuthFailure.providerFailed;
+    } catch (e) {
+      debugPrint('Apple sign-in failed after Supabase: ${e.runtimeType}: $e');
+      throw AuthFailure.network;
+    }
+
+    await _saveAppleName(res.user, credential);
+    return isNewUser(res.user)
+        ? ProviderOutcome.signedUp
+        : ProviderOutcome.signedIn;
+  }
+
+  /// Apple only sends the name on the very first authorization and it
+  /// isn't in the ID token, so Supabase never sees it. Save it to the
+  /// user's metadata; a trigger copies it into profiles.display_name
+  /// (supabase/migrations/20261205000000_*). Best effort: a failure here
+  /// shouldn't undo a successful sign-in.
+  Future<void> _saveAppleName(
+    User? user,
+    AuthorizationCredentialAppleID credential,
+  ) async {
+    final name = appleFullName(credential.givenName, credential.familyName);
+    if (user == null || name == null) return;
+    final existing = user.userMetadata?['full_name'];
+    if (existing is String && existing.trim().isNotEmpty) return;
+    try {
+      await _auth.updateUser(UserAttributes(data: {'full_name': name}));
+    } catch (e) {
+      debugPrint('Could not save the Apple name: ${e.runtimeType}: $e');
+    }
+  }
+
+  @override
   String? get currentUserId {
     try {
       return SupabaseService.currentUser?.id;
@@ -236,6 +319,25 @@ AuthFailure? googleFailureFor(GoogleSignInException e) {
     case GoogleSignInExceptionCode.unknownError:
       return AuthFailure.providerFailed;
   }
+}
+
+/// Maps a Sign in with Apple error to what the parent sees. `null` means
+/// the parent backed out: return quietly (Security & Access A-05).
+@visibleForTesting
+AuthFailure? appleFailureFor(AuthorizationErrorCode code) {
+  if (code == AuthorizationErrorCode.canceled) return null;
+  return AuthFailure.providerFailed;
+}
+
+/// "Given Family" from whatever parts Apple sent, or `null` when it sent
+/// none (every sign-in after the first).
+@visibleForTesting
+String? appleFullName(String? givenName, String? familyName) {
+  final name = [givenName, familyName]
+      .map((part) => part?.trim() ?? '')
+      .where((part) => part.isNotEmpty)
+      .join(' ');
+  return name.isEmpty ? null : name;
 }
 
 /// Supabase doesn't say whether an ID-token sign-in created the user, so
