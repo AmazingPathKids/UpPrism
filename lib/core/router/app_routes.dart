@@ -52,7 +52,7 @@ class AppRoutes {
 
   // ─── Authenticated + onboarded group ────────────────────────────────────
   static const home = '/home';
-  static const search = '/search';
+  static const activities = '/activities';
   static const progress = '/progress';
   static const profile = '/profile';
 

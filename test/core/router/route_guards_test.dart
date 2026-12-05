@@ -78,7 +78,7 @@ void main() {
     // activity, history or settings routes."
     const guardedRoutes = [
       AppRoutes.home, // dashboard
-      AppRoutes.search,
+      AppRoutes.activities,
       AppRoutes.progress, // "history"-equivalent
       AppRoutes.profile, // "settings"-equivalent
       AppRoutes.onboardingChildProfile, // "child" route
@@ -301,7 +301,7 @@ void main() {
       // timeout on either step, the pre-fix behavior would fail closed and
       // bounce the user into onboarding; with caching it must not even
       // attempt the query.
-      final second = await evaluateRedirectFor(_authed, ref, AppRoutes.search, steps: steps);
+      final second = await evaluateRedirectFor(_authed, ref, AppRoutes.activities, steps: steps);
       expect(second, isNull);
       expect(
         callCount,
@@ -320,7 +320,7 @@ void main() {
       await evaluateRedirectFor(_authed, ref, AppRoutes.home, steps: steps);
       expect(callCount, 1);
 
-      await evaluateRedirectFor(_authed, ref, AppRoutes.search, steps: steps);
+      await evaluateRedirectFor(_authed, ref, AppRoutes.activities, steps: steps);
       expect(
         callCount,
         2,
@@ -353,6 +353,71 @@ void main() {
       expect(
         ref.read(onboardingCompleteCacheProvider.notifier).isComplete('user-1'),
         isFalse,
+      );
+    });
+  });
+  group('FT-070. First check-in gate and tab shell', () {
+    const tabs = [
+      AppRoutes.home,
+      AppRoutes.activities,
+      AppRoutes.progress,
+      AppRoutes.profile,
+    ];
+
+    test('an unfinished check-in keeps every tab locked', () async {
+      final steps = [
+        const _AlwaysSatisfied(AppRoutes.onboardingConsent),
+        const _AlwaysSatisfied(AppRoutes.onboardingChildProfile),
+        const _NeverSatisfied(AppRoutes.onboardingAssessment),
+        const _NeverSatisfied(AppRoutes.onboardingPriorities),
+      ];
+      for (final tab in tabs) {
+        expect(
+          await evaluateRedirectFor(_authed, ref, tab, steps: steps),
+          AppRoutes.onboardingAssessment,
+          reason: tab,
+        );
+      }
+    });
+
+    test('a finished check-in without three focus areas stays locked', () async {
+      final steps = [
+        const _AlwaysSatisfied(AppRoutes.onboardingConsent),
+        const _AlwaysSatisfied(AppRoutes.onboardingChildProfile),
+        const _AlwaysSatisfied(AppRoutes.onboardingAssessment),
+        const _NeverSatisfied(AppRoutes.onboardingPriorities),
+      ];
+      for (final tab in tabs) {
+        expect(
+          await evaluateRedirectFor(_authed, ref, tab, steps: steps),
+          AppRoutes.onboardingPriorities,
+          reason: tab,
+        );
+      }
+    });
+
+    test('once done, all four tabs open and the check-in steps close', () async {
+      final steps = [
+        const _AlwaysSatisfied(AppRoutes.onboardingConsent),
+        const _AlwaysSatisfied(AppRoutes.onboardingChildProfile),
+        const _AlwaysSatisfied(AppRoutes.onboardingAssessment),
+        const _AlwaysSatisfied(AppRoutes.onboardingPriorities),
+      ];
+      for (final tab in tabs) {
+        expect(
+          await evaluateRedirectFor(_authed, ref, tab, steps: steps),
+          isNull,
+          reason: tab,
+        );
+      }
+      expect(
+        await evaluateRedirectFor(
+          _authed,
+          ref,
+          AppRoutes.onboardingAssessment,
+          steps: steps,
+        ),
+        AppRoutes.home,
       );
     });
   });

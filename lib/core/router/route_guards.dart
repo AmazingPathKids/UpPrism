@@ -136,8 +136,28 @@ class PrioritiesStepCheck extends OnboardingStepCheck {
 
   @override
   Future<bool> isSatisfied(Ref ref, String userId) async {
-    // TODO(FT-034): query priorities table once it exists.
-    return true;
+    // FT-070: Home and the tabs stay locked until three focus areas are
+    // chosen. Saving them is FT-034; until then nobody passes this step,
+    // which is the intended lock.
+    try {
+      final link = await SupabaseService.client
+          .from('child_caregivers')
+          .select('child_id')
+          .eq('user_id', userId)
+          .eq('is_active', true)
+          .limit(1)
+          .maybeSingle();
+      if (link == null) return false;
+      final rows = await SupabaseService.client
+          .from('child_priorities')
+          .select('id')
+          .eq('child_id', link['child_id'] as String)
+          .eq('is_active', true);
+      // One active row per rank (1-3).
+      return rows.length >= 3;
+    } catch (_) {
+      return false;
+    }
   }
 }
 
@@ -353,5 +373,5 @@ Future<String?> evaluateRedirectFor(
     return AppRoutes.home;
   }
 
-  return null; // allow: /home, /search, /progress, /profile, /activity/*, ...
+  return null; // allow: /home, /activities, /progress, /profile, /activity/*, ...
 }

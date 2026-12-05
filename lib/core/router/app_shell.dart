@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../widgets/navigation/app_bottom_nav.dart';
 
 /// Scaffold for the authenticated+onboarded StatefulShellRoute — one
-/// persistent bottom nav bar (Home/Search/Progress/Profile), each tab
+/// persistent bottom nav bar (Home/Activities/Progress/Profile, Frontend Spec v3), each tab
 /// keeping its own navigation stack via [StatefulNavigationShell].
 class AppShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
@@ -13,7 +13,11 @@ class AppShell extends StatelessWidget {
 
   static const _items = [
     AppBottomNavItem(icon: Icons.home_outlined, activeIcon: Icons.home, label: 'Home'),
-    AppBottomNavItem(icon: Icons.search_outlined, activeIcon: Icons.search, label: 'Search'),
+    AppBottomNavItem(
+      icon: Icons.extension_outlined,
+      activeIcon: Icons.extension,
+      label: 'Activities',
+    ),
     AppBottomNavItem(
       icon: Icons.trending_up_outlined,
       activeIcon: Icons.trending_up,

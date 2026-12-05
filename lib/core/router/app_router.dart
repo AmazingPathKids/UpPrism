@@ -167,8 +167,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           ]),
           StatefulShellBranch(routes: [
             GoRoute(
-              path: AppRoutes.search,
-              name: 'search',
+              path: AppRoutes.activities,
+              name: 'activities',
               builder: (context, state) => const SearchPage(),
             ),
           ]),
