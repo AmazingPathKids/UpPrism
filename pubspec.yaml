@@ -20,7 +20,7 @@ dependencies:
   
   # UI Components
   cupertino_icons: ^2.0.0
-  google_fonts: ^6.1.0
+  google_fonts: ^9.0.0
   flutter_svg: ^2.5.1
   lottie: ^3.8.2
   
