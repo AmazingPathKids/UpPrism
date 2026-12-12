@@ -18,9 +18,13 @@ Future<T?> showAppBottomSheet<T>({
   required WidgetBuilder builder,
   bool showDragHandle = true,
   bool isScrollControlled = true,
+
+  /// Opens above the bottom-nav shell, so the tab bar doesn't cover it.
+  bool useRootNavigator = false,
 }) {
   return showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: useRootNavigator,
     isScrollControlled: isScrollControlled,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
