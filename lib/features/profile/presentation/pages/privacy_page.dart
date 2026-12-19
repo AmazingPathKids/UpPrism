@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/legal/legal_links.dart';
 import '../../../../core/monitoring/analytics_service.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
@@ -40,7 +42,7 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
   static const _labels = {
     ConsentDocument.productNotice: 'Support, not a diagnosis',
     ConsentDocument.childData: "Your child's information",
-    ConsentDocument.terms: 'Terms of Service',
+    ConsentDocument.terms: 'Terms of Use',
     ConsentDocument.privacy: 'Privacy Policy',
     ConsentDocument.aiProcessing: 'Plain-language summaries',
     ConsentDocument.analytics: 'Anonymous usage',
@@ -217,7 +219,66 @@ class _PrivacyPageState extends ConsumerState<PrivacyPage> {
                       _RecordRow(label: _labels[type]!, record: r),
                 ],
               ),
+            const SizedBox(height: 26),
+            const _Title('Our policies'),
+            _Card(
+              children: [
+                _LinkRow(
+                  key: const ValueKey('policy-privacy'),
+                  title: 'Privacy Policy',
+                  uri: LegalLinks.privacy,
+                ),
+                _LinkRow(
+                  key: const ValueKey('policy-terms'),
+                  title: 'Terms of Use',
+                  uri: LegalLinks.terms,
+                ),
+              ],
+            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens one of the published policies.
+class _LinkRow extends ConsumerWidget {
+  final String title;
+  final Uri uri;
+
+  const _LinkRow({super.key, required this.title, required this.uri});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Semantics(
+      link: true,
+      child: InkWell(
+        onTap: () => ref.read(legalLinkOpenerProvider)(uri),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: AppTypography.typeBody.copyWith(
+                      fontWeight: FontWeight.w500,
+                      color: scheme.textPrimary,
+                    ),
+                  ),
+                ),
+                Icon(
+                  AppIcons.caretRight,
+                  size: 20,
+                  color: scheme.textSecondary,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

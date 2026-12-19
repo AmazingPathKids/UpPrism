@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:upprism/core/legal/legal_links.dart';
 import 'package:upprism/core/router/app_routes.dart';
 import 'package:upprism/core/router/route_guards.dart';
 import 'package:upprism/features/auth/data/auth_gateway.dart';
@@ -41,6 +42,7 @@ class _FakeConsents implements ConsentRepository {
 class _Host {
   final consents = _FakeConsents();
   final gateway = FakeAuthGateway();
+  final opened = <Uri>[];
   late final GoRouter router;
 
   Widget build() {
@@ -55,13 +57,20 @@ class _Host {
           path: AppRoutes.onboardingChildProfile,
           builder: (_, _) => const Text('CHILD PROFILE'),
         ),
-        GoRoute(path: AppRoutes.signIn, builder: (_, _) => const Text('SIGN IN')),
+        GoRoute(
+          path: AppRoutes.signIn,
+          builder: (_, _) => const Text('SIGN IN'),
+        ),
       ],
     );
     return ProviderScope(
       overrides: [
         consentRepositoryProvider.overrideWithValue(consents),
         authGatewayProvider.overrideWithValue(gateway),
+        legalLinkOpenerProvider.overrideWithValue((uri) async {
+          opened.add(uri);
+          return true;
+        }),
       ],
       child: MaterialApp.router(routerConfig: router),
     );
@@ -94,12 +103,39 @@ void main() {
       expect(find.text('Optional'), findsOneWidget);
       expect(find.text('Plain-language summaries'), findsOneWidget);
       expect(
-        tester.widget<Checkbox>(
-          find.descendant(
-            of: find.byKey(const ValueKey('consent-summaries')),
-            matching: find.byType(Checkbox),
-          ),
-        ).value,
+        tester
+            .widget<Checkbox>(
+              find.descendant(
+                of: find.byKey(const ValueKey('consent-summaries')),
+                matching: find.byType(Checkbox),
+              ),
+            )
+            .value,
+        isFalse,
+      );
+    });
+
+    testWidgets('the policy links open the pages, not the checkbox', (
+      tester,
+    ) async {
+      final host = _Host();
+      await tester.pumpWidget(host.build());
+      await tester.pumpAndSettle();
+      final terms = find.textRange.ofSubstring('Terms of Use');
+      await tester.ensureVisible(find.byKey(const ValueKey('consent-terms')));
+      await tester.tapOnText(terms);
+      await tester.tapOnText(find.textRange.ofSubstring('Privacy\u00A0Policy'));
+      await tester.pump();
+      expect(host.opened, [LegalLinks.terms, LegalLinks.privacy]);
+      expect(
+        tester
+            .widget<Checkbox>(
+              find.descendant(
+                of: find.byKey(const ValueKey('consent-terms')),
+                matching: find.byType(Checkbox),
+              ),
+            )
+            .value,
         isFalse,
       );
     });
@@ -151,10 +187,10 @@ void main() {
       }
       await _tapText(tester, 'Agree and continue');
 
-      expect(
-        host.consents.accepted.single,
-        {...ConsentDocument.required, ConsentDocument.aiProcessing},
-      );
+      expect(host.consents.accepted.single, {
+        ...ConsentDocument.required,
+        ConsentDocument.aiProcessing,
+      });
     });
 
     testWidgets('a failed save stays put with G-01', (tester) async {
@@ -209,7 +245,9 @@ void main() {
 
     test('passes once every required type is accepted', () async {
       expect(
-        await satisfied(_FakeConsents()..stored = {...ConsentDocument.required}),
+        await satisfied(
+          _FakeConsents()..stored = {...ConsentDocument.required},
+        ),
         isTrue,
       );
     });

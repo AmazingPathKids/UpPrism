@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:upprism/core/legal/legal_links.dart';
 import 'package:upprism/core/monitoring/analytics_service.dart';
 import 'package:upprism/features/auth/data/auth_gateway.dart';
 import 'package:upprism/features/onboarding/data/consent_repository.dart';
@@ -53,6 +54,7 @@ ConsentRecord _rec(String type) => ConsentRecord(
 void main() {
   late _FakeConsents consents;
   late AnalyticsService analytics;
+  late List<Uri> opened;
 
   Future<void> pump(WidgetTester tester) async {
     consents = _FakeConsents([
@@ -62,18 +64,38 @@ void main() {
       _rec(ConsentDocument.productNotice),
     ]);
     analytics = AnalyticsService();
+    opened = [];
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           authGatewayProvider.overrideWithValue(FakeAuthGateway()),
           consentRepositoryProvider.overrideWithValue(consents),
           analyticsServiceProvider.overrideWithValue(analytics),
+          legalLinkOpenerProvider.overrideWithValue((uri) async {
+            opened.add(uri);
+            return true;
+          }),
         ],
         child: const MaterialApp(home: PrivacyPage()),
       ),
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('opens the published policies', (tester) async {
+    await pump(tester);
+    for (final key in ['policy-privacy', 'policy-terms']) {
+      final row = find.byKey(ValueKey(key));
+      await tester.dragUntilVisible(
+        row,
+        find.byType(ListView),
+        const Offset(0, -300),
+      );
+      await tester.tap(row);
+      await tester.pump();
+    }
+    expect(opened, [LegalLinks.privacy, LegalLinks.terms]);
+  });
 
   testWidgets('names Anthropic and what is never sent', (tester) async {
     await pump(tester);
@@ -91,7 +113,7 @@ void main() {
   ) async {
     await pump(tester);
     await tester.dragUntilVisible(
-      find.text('Terms of Service'),
+      find.text('Terms of Use'),
       find.byType(ListView),
       const Offset(0, -300),
     );

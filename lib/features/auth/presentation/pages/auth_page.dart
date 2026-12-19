@@ -8,6 +8,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
 import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
+import '../../../../core/legal/legal_links.dart';
 import '../../../../core/monitoring/analytics_event.dart';
 import '../../../../core/widgets/spring_pill.dart';
 import '../../../../core/monitoring/analytics_service.dart';
@@ -938,27 +939,34 @@ class _AppleButton extends StatelessWidget {
   }
 }
 
-class _LegalLine extends ConsumerWidget {
+class _LegalLine extends ConsumerStatefulWidget {
   const _LegalLine();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_LegalLine> createState() => _LegalLineState();
+}
+
+class _LegalLineState extends ConsumerState<_LegalLine> with LegalLinkTaps {
+  @override
+  Widget build(BuildContext context) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final link = TextStyle(
       color: scheme.primaryStrong,
       fontWeight: FontWeight.w700,
       decoration: TextDecoration.underline,
     );
-    // Terms and Privacy pages don't exist yet (no URLs in AppConfig), so
-    // these aren't tappable until they do.
     return Text.rich(
       TextSpan(
         text: 'By continuing, you agree to our ',
         children: [
-          TextSpan(text: 'Terms', style: link),
+          TextSpan(text: 'Terms', style: link, recognizer: termsTap),
           const TextSpan(text: ' and '),
           // Non-breaking space: never split "Privacy policy" across lines.
-          TextSpan(text: 'Privacy\u00A0policy', style: link),
+          TextSpan(
+            text: 'Privacy\u00A0policy',
+            style: link,
+            recognizer: privacyTap,
+          ),
           const TextSpan(text: '.'),
         ],
       ),

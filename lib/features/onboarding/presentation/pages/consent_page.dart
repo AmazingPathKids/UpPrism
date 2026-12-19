@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/legal/legal_links.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -27,7 +28,7 @@ class ConsentPage extends ConsumerStatefulWidget {
   ConsumerState<ConsentPage> createState() => _ConsentPageState();
 }
 
-class _ConsentPageState extends ConsumerState<ConsentPage> {
+class _ConsentPageState extends ConsumerState<ConsentPage> with LegalLinkTaps {
   bool _notDiagnosis = false;
   bool _childInfo = false;
   bool _termsPrivacy = false;
@@ -145,8 +146,6 @@ class _ConsentPageState extends ConsumerState<ConsentPage> {
                               onChanged: (v) => setState(() => _childInfo = v),
                             ),
                             Divider(height: 1, color: scheme.border),
-                            // Terms and Privacy pages don't exist yet (no URLs in
-                            // AppConfig), so the links aren't tappable until they do.
                             _ConsentRow(
                               key: const ValueKey('consent-terms'),
                               title: 'Terms and privacy',
@@ -154,13 +153,15 @@ class _ConsentPageState extends ConsumerState<ConsentPage> {
                                 text: 'I agree to the ',
                                 children: [
                                   TextSpan(
-                                    text: 'Terms of Service',
+                                    text: 'Terms of Use',
                                     style: link,
+                                    recognizer: termsTap,
                                   ),
                                   const TextSpan(text: ' and '),
                                   TextSpan(
                                     text: 'Privacy\u00A0Policy',
                                     style: link,
+                                    recognizer: privacyTap,
                                   ),
                                   const TextSpan(text: '.'),
                                 ],
