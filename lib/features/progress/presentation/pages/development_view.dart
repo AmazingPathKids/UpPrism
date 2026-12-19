@@ -130,7 +130,7 @@ class _SummaryCard extends ConsumerWidget {
                         TextSpan(
                           text: '${ResultsSections.nameOf(f.key)}. ',
                           style: AppTypography.typeBodyStrong.copyWith(
-                            color: _domainColor(context, scheme, f.key),
+                            color: scheme.textPrimary,
                           ),
                         ),
                         TextSpan(text: f.text),

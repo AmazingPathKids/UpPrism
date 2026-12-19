@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../core/widgets/navigation/app_bottom_nav.dart';
+import '../../../../core/widgets/navigation/nav_tint.dart';
 import '../../../../core/network/connectivity.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/services/navigation_service.dart';
@@ -15,6 +16,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/feedback/app_skeleton.dart';
+import '../../../../core/widgets/feedback/offline_banner.dart';
 import '../../../../core/widgets/layout/status_bar_backing.dart';
 import '../../../assessment/domain/results_sections.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
@@ -152,9 +154,10 @@ class _Home extends ConsumerWidget {
         children: [
           // Soft top panel from the top through Today's pick.
           Container(
+            // The greeting sits where the other tabs' titles do.
             padding: EdgeInsets.fromLTRB(
               AppSpacing.space5,
-              MediaQuery.paddingOf(context).top,
+              MediaQuery.paddingOf(context).top + AppSpacing.space6,
               AppSpacing.space5,
               22,
             ),
@@ -173,20 +176,13 @@ class _Home extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (offline) ...[
-                  _OfflineBanner(
+                  OfflineBanner(
                     onRetry: onRefresh,
                     busy: refreshing,
                     connected: connected,
                   ),
                   const SizedBox(height: AppSpacing.space4),
                 ],
-                Text(
-                  DateFormat('EEEE, d MMMM').format(home.day),
-                  style: AppTypography.typeLabel.copyWith(
-                    color: scheme.textSecondary,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.space1),
                 Semantics(
                   header: true,
                   child: Text(
@@ -267,14 +263,6 @@ IconData domainIcon(String code) => switch (code) {
   'communication' => AppIcons.chatCircle,
   _ => AppIcons.circle,
 };
-
-/// Domain identity colour, used only for the domain's name.
-Color _domainColor(BuildContext context, AppColorScheme scheme, String code) =>
-    AppColors.domainColorFor(
-      ResultsSections.nameOf(code),
-      isDark: Theme.of(context).brightness == Brightness.dark,
-    ) ??
-    scheme.primary;
 
 class _SectionTitle extends ConsumerWidget {
   final String title;
@@ -361,7 +349,7 @@ class _FocusTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final color = _domainColor(context, scheme, focus.domainCode);
+    final color = scheme.textSecondary;
     final name = ResultsSections.nameOf(focus.domainCode);
     final level = focus.displayLevel;
     return Semantics(
@@ -522,7 +510,7 @@ class _TodaysPick extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final domain = ResultsSections.nameOf(activity.domainCode);
-    final color = _domainColor(context, scheme, activity.domainCode);
+    final color = scheme.textSecondary;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -718,9 +706,7 @@ class _ActivityCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final done = activity.done;
-    final color = done
-        ? scheme.onPrimary
-        : _domainColor(context, scheme, activity.domainCode);
+    final color = done ? scheme.onPrimary : scheme.textSecondary;
     final text = done ? scheme.onPrimary : scheme.textPrimary;
     final sub = done ? scheme.onPrimary : scheme.textSecondary;
     final domain = ResultsSections.nameOf(activity.domainCode);
@@ -795,11 +781,14 @@ class _ActivityCard extends ConsumerWidget {
       ),
     );
     if (done) {
-      return RaisedSurface(
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-        shadows: AppShadows.raisedLg(scheme),
-        borderColor: Colors.white.withValues(alpha: 0.08),
-        child: card,
+      // Green card: the glass tab bar turns its selected tab white over it.
+      return NavTintSurface(
+        child: RaisedSurface(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+          shadows: AppShadows.raisedLg(scheme),
+          borderColor: Colors.white.withValues(alpha: 0.08),
+          child: card,
+        ),
       );
     }
     return DecoratedBox(decoration: _whiteCard(scheme), child: card);
@@ -843,7 +832,7 @@ class _RecentList extends ConsumerWidget {
               subtitle: Text(
                 ResultsSections.nameOf(recent[i].domainCode),
                 style: AppTypography.typeCaption.copyWith(
-                  color: _domainColor(context, scheme, recent[i].domainCode),
+                  color: scheme.textSecondary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -894,74 +883,6 @@ class _NoPlan extends ConsumerWidget {
             onPressed: onRetry,
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _OfflineBanner extends ConsumerWidget {
-  final Future<void> Function() onRetry;
-  final bool busy;
-
-  /// False when the device has no network at all (G-08); true when it has
-  /// one but the refresh failed.
-  final bool connected;
-
-  const _OfflineBanner({
-    required this.onRetry,
-    required this.busy,
-    this.connected = true,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = ref.watch(activeColorSchemeProvider);
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.space4,
-          AppSpacing.space2,
-          AppSpacing.space2,
-          AppSpacing.space2,
-        ),
-        decoration: BoxDecoration(
-          color: scheme.textPrimary,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        child: Row(
-          children: [
-            Icon(AppIcons.cloudSlash, color: scheme.background, size: 20),
-            const SizedBox(width: AppSpacing.space3),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    connected ? "Couldn't refresh" : "You're offline",
-                    style: AppTypography.typeLabel.copyWith(
-                      color: scheme.background,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  Text(
-                    connected
-                        ? 'Showing what was loaded last.'
-                        : 'Saving and new plans need a connection.',
-                    style: AppTypography.typeCaption.copyWith(
-                      color: scheme.background.withValues(alpha: 0.8),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            TextButton(
-              onPressed: busy ? null : onRetry,
-              style: TextButton.styleFrom(foregroundColor: scheme.background),
-              child: const Text('Retry'),
-            ),
-          ],
-        ),
       ),
     );
   }

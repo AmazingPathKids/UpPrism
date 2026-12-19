@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../theme/app_colors.dart';
 import '../../theme/app_radius.dart';
 import '../../theme/app_typography.dart';
 import '../../theme/theme_provider.dart';
 import '../cards/raised_surface.dart';
 
-/// A pale-tinted chip labeling a developmental domain. Domain color is a
-/// secondary encoding only — [icon]/[label] must always carry the meaning
-/// on their own, per the design system's color-independence rule.
+/// A neutral chip labeling a developmental domain.
 class DomainChip extends ConsumerWidget {
   final String domain;
   final IconData? icon;
@@ -19,7 +16,6 @@ class DomainChip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final accent = AppColors.domainColors[domain] ?? scheme.primary;
 
     return Semantics(
       label: domain,
@@ -27,15 +23,15 @@ class DomainChip extends ConsumerWidget {
         constraints: const BoxConstraints(minHeight: 32),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: accent.withValues(alpha: scheme.isDark ? 0.22 : 0.12),
           borderRadius: AppRadius.pillRadius,
+          border: Border.all(color: scheme.hairline),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 16, color: accent),
+              Icon(icon, size: 16, color: scheme.textSecondary),
               const SizedBox(width: 6),
             ],
             // Flexible (not a bare Text) so the label wraps instead of

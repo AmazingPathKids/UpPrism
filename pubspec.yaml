@@ -77,6 +77,10 @@ dependencies:
   posthog_flutter: ^5.49.0
   package_info_plus: ^9.0.1
   share_plus: ^12.0.2
+  adaptive_platform_ui: ^1.1.0
+  flutter_localizations:
+    sdk: flutter
+  material_ui: ^1.14.0
 
 dev_dependencies:
   flutter_test:
@@ -107,6 +111,9 @@ flutter:
     - .env
     # UpPrism mark (supplied artwork, never recoloured) and clay illustrations.
     - assets/images/
+    # Tab icons for the system tab bar: our Phosphor glyphs as 78px
+    # template PNGs (26pt at 3x); iOS tints them.
+    - assets/images/tabs/
     # - assets/animations/
     # - assets/icons/
     # - assets/videos/

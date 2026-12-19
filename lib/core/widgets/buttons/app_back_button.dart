@@ -1,8 +1,12 @@
+import 'package:adaptive_platform_ui/adaptive_platform_ui.dart';
+import 'package:flutter/cupertino.dart' show CupertinoButton, CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../theme/theme_provider.dart';
 import '../../theme/app_icons.dart';
+import '../../theme/app_typography.dart';
+import '../navigation/app_bottom_nav.dart';
 
 /// The round back button at the top left of auth and onboarding screens:
 /// a 40pt circle with a 1px border, inside a 44pt tap area (Apple's
@@ -32,6 +36,17 @@ class AppBackButton extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
     final disabled = onPressed == null;
+    // Trial: the platform's own back button. The 56pt bottom-bar circle
+    // in the questionnaire stays as it is.
+    if (AppBottomNav.useNative && size <= 48) {
+      return _native(
+        context,
+        scheme.primary,
+        scheme.textPrimary,
+        scheme.disabledText,
+        disabled,
+      );
+    }
     return Semantics(
       button: true,
       enabled: !disabled,
@@ -59,6 +74,92 @@ class AppBackButton extends ConsumerWidget {
                   color: disabled ? scheme.disabledText : scheme.textPrimary,
                 ),
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _native(
+    BuildContext context,
+    Color tint,
+    Color ink,
+    Color off,
+    bool disabled,
+  ) {
+    final back = icon == AppIcons.arrowLeft;
+    final ios = Theme.of(context).platform == TargetPlatform.iOS;
+    if (ios && !PlatformInfo.isIOS26OrHigher()) {
+      // iOS 18 and earlier: the classic "‹ Back". The package's fallback
+      // for the glass button can't draw the chevron.
+      final color = disabled ? off : tint;
+      return Semantics(
+        button: true,
+        enabled: !disabled,
+        label: semanticLabel,
+        excludeSemantics: true,
+        child: CupertinoButton(
+          padding: const EdgeInsets.only(right: 8),
+          minimumSize: const Size(_minTap, _minTap),
+          onPressed: onPressed,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(back ? CupertinoIcons.back : icon, size: 28, color: color),
+              if (back)
+                Text(
+                  'Back',
+                  style: AppTypography.typeBody.copyWith(
+                    fontSize: 17,
+                    color: color,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (ios) {
+      // The system's Liquid Glass button on iOS 26+, as in the
+      // navigation bar of Apple's own apps.
+      return Semantics(
+        button: true,
+        enabled: !disabled,
+        label: semanticLabel,
+        excludeSemantics: true,
+        child: SizedBox.square(
+          dimension: _minTap,
+          child: AdaptiveButton.sfSymbol(
+            onPressed: onPressed,
+            enabled: !disabled,
+            sfSymbol: SFSymbol(
+              back ? 'chevron.left' : 'xmark',
+              size: 18,
+              color: disabled ? off : ink,
+            ),
+            useSmoothRectangleBorder: false,
+            borderRadius: BorderRadius.circular(_minTap / 2),
+          ),
+        ),
+      );
+    }
+    return Semantics(
+      button: true,
+      enabled: !disabled,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          child: SizedBox.square(
+            dimension: 48,
+            child: Icon(
+              back ? Icons.arrow_back : icon,
+              size: 24,
+              color: disabled ? off : ink,
             ),
           ),
         ),

@@ -1700,14 +1700,7 @@ class _WelcomeBack extends ConsumerWidget {
                               ),
                               TextSpan(
                                 text: flow.domain.name,
-                                style: TextStyle(
-                                  color:
-                                      AppColors.domainColorFor(
-                                        flow.domain.name,
-                                        isDark: scheme.isDark,
-                                      ) ??
-                                      scheme.primary,
-                                ),
+                                style: TextStyle(color: scheme.textPrimary),
                               ),
                             ],
                           ),

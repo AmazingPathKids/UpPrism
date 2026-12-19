@@ -250,14 +250,7 @@ class _FocusAreaRow extends ConsumerWidget {
     final scheme = ref.watch(activeColorSchemeProvider);
     final name = ResultsSections.nameOf(code);
     final value = count == 0 ? 'Not yet' : '$count this week';
-    final dot = Container(
-      width: 8,
-      height: 8,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: _domainColor(context, scheme, code),
-      ),
-    );
+    final dot = Icon(domainIcon(code), size: 20, color: scheme.textSecondary);
     final nameText = Text(
       name,
       style: AppTypography.typeLabel.copyWith(
@@ -288,7 +281,7 @@ class _FocusAreaRow extends ConsumerWidget {
                     padding: EdgeInsets.only(
                       top:
                           (MediaQuery.textScalerOf(context).scale(15) * 1.3 -
-                              8) /
+                              20) /
                           2,
                     ),
                     child: dot,

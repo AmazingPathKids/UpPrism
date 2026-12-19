@@ -10,7 +10,6 @@ import '../../../dashboard/data/dashboard_repository.dart';
 import '../../../progress/data/assessment_history_repository.dart';
 import '../../../../core/router/app_routes.dart';
 import '../../../../core/safety/guidance.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
@@ -29,6 +28,8 @@ import '../providers/priority_selection_provider.dart';
 import '../widgets/preparing_results.dart';
 import '../widgets/stage_dots.dart';
 import 'domain_detail_page.dart';
+import '../../../dashboard/presentation/pages/dashboard_page.dart'
+    show domainIcon;
 import '../../../../core/theme/app_icons.dart';
 
 /// The three focus areas saved from the results screen (FT-034), by rank.
@@ -529,25 +530,16 @@ class _PlainCard extends ConsumerWidget {
     final rows = <Widget>[];
     for (final result in results) {
       if (rows.isNotEmpty) rows.add(Divider(height: 1, color: scheme.hairline));
-      final accent =
-          AppColors.domainColorFor(
-            ResultsSections.nameOf(result.domainCode),
-            isDark: scheme.isDark,
-          ) ??
-          scheme.primary;
       Widget row(bool faded) => _ResultRow(
         result: result,
         onRaised: false,
         faded: faded,
         showHandle: draggable,
         onOpen: () => onOpen(result),
-        leading: Container(
-          width: 3,
-          height: 28,
-          decoration: BoxDecoration(
-            color: accent.withValues(alpha: faded ? 0.3 : 1),
-            borderRadius: BorderRadius.circular(2),
-          ),
+        leading: Icon(
+          domainIcon(result.domainCode),
+          size: 22,
+          color: scheme.textSecondary.withValues(alpha: faded ? 0.4 : 1),
         ),
         // A swap needs no dragging for screen reader users.
         swapActions: draggable && onSwap != null

@@ -26,7 +26,9 @@ import '../../features/profile/presentation/pages/privacy_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/progress/presentation/pages/progress_page.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
+import '../widgets/navigation/nav_tint.dart';
 import '../widgets/feedback/not_found_screen.dart';
+import 'app_page_transitions.dart';
 import 'app_routes.dart';
 import 'app_shell.dart';
 import 'route_guards.dart';
@@ -51,6 +53,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     initialLocation: AppRoutes.splash,
+    // Sheets and dialogs hide the glass tab bar while they're open.
+    observers: [PopupTracker()],
     refreshListenable: _AuthRefreshNotifier(ref),
     redirect: (context, state) => evaluateRedirect(ref, state.matchedLocation),
     routes: [
@@ -58,79 +62,97 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.splash,
         name: 'splash',
-        builder: (context, state) => const SplashPage(),
+        pageBuilder: (context, state) =>
+            fadeThroughPage(state, const SplashPage()),
       ),
       GoRoute(
         path: AppRoutes.welcome,
         name: 'welcome',
-        builder: (context, state) => const IntroPage(),
+        pageBuilder: (context, state) =>
+            fadeThroughPage(state, const IntroPage()),
       ),
       GoRoute(
         path: AppRoutes.signUp,
         name: 'sign-up',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final email = state.uri.queryParameters['email'];
-          return AuthPage(email: email, initialIsSignUp: true);
+          return fadeThroughPage(
+            state,
+            AuthPage(email: email, initialIsSignUp: true),
+          );
         },
       ),
       GoRoute(
         path: AppRoutes.signIn,
         name: 'sign-in',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final params = state.uri.queryParameters;
-          return AuthPage(
-            email: params['email'],
-            initialIsSignUp: false,
-            passwordWasReset: params['reset'] == 'done',
-            sessionExpired: params['session'] == 'expired',
+          return fadeThroughPage(
+            state,
+            AuthPage(
+              email: params['email'],
+              initialIsSignUp: false,
+              passwordWasReset: params['reset'] == 'done',
+              sessionExpired: params['session'] == 'expired',
+            ),
           );
         },
       ),
       GoRoute(
         path: AppRoutes.verifyEmail,
         name: 'verify-email',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final params = state.uri.queryParameters;
-          return EmailVerificationPage(
-            email: params['email'] ?? '',
-            sendOnOpen: params['resend'] == '1',
+          return fadeThroughPage(
+            state,
+            EmailVerificationPage(
+              email: params['email'] ?? '',
+              sendOnOpen: params['resend'] == '1',
+            ),
           );
         },
       ),
       GoRoute(
         path: AppRoutes.forgotPassword,
         name: 'forgot-password',
-        builder: (context, state) =>
-            ForgotPasswordPage(email: state.uri.queryParameters['email']),
+        pageBuilder: (context, state) => fadeThroughPage(
+          state,
+          ForgotPasswordPage(email: state.uri.queryParameters['email']),
+        ),
       ),
       GoRoute(
         path: AppRoutes.resetPassword,
         name: 'reset-password',
         // Reached only through PasswordRecoveryNotifier, which handles the
         // emailed link itself: the reset code never appears in a route.
-        builder: (context, state) => const ResetPasswordPage(),
+        pageBuilder: (context, state) =>
+            fadeThroughPage(state, const ResetPasswordPage()),
       ),
 
       // ── Onboarding group ──────────────────────────────────────────────────
       GoRoute(
         path: AppRoutes.onboardingConsent,
         name: 'onboarding-consent',
-        builder: (context, state) => const ConsentPage(),
+        pageBuilder: (context, state) =>
+            fadeThroughPage(state, const ConsentPage()),
       ),
       GoRoute(
         path: AppRoutes.onboardingChildProfile,
         name: 'onboarding-child-profile',
-        builder: (context, state) => const ChildProfilePage(),
+        pageBuilder: (context, state) =>
+            fadeThroughPage(state, const ChildProfilePage()),
       ),
       GoRoute(
         path: AppRoutes.onboardingAssessment,
         name: 'onboarding-assessment',
-        builder: (context, state) => const QuestionnairePage(),
+        pageBuilder: (context, state) =>
+            fadeThroughPage(state, const QuestionnairePage()),
       ),
       GoRoute(
         path: AppRoutes.onboardingPriorities,
         name: 'onboarding-priorities',
-        builder: (context, state) => const ResultsPage(),
+        pageBuilder: (context, state) =>
+            fadeThroughPage(state, const ResultsPage()),
       ),
 
       // ── Authenticated + onboarded: detail routes (no bottom nav) ─────────
@@ -146,12 +168,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.checkIn,
         name: 'check-in',
-        builder: (context, state) => const QuestionnairePage(repeat: true),
+        pageBuilder: (context, state) =>
+            fadeThroughPage(state, const QuestionnairePage(repeat: true)),
       ),
       GoRoute(
         path: AppRoutes.checkInResults,
         name: 'check-in-results',
-        builder: (context, state) => const ResultsPage(repeat: true),
+        pageBuilder: (context, state) =>
+            fadeThroughPage(state, const ResultsPage(repeat: true)),
       ),
       GoRoute(
         path: AppRoutes.editChild,
@@ -173,61 +197,84 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.activitySessionPattern,
         name: 'activity-session',
-        builder: (context, state) => ActivitySessionPage(
-          activityId: state.pathParameters['activityId']!,
-          sessionId: state.pathParameters['sessionId']!,
-          startedAt:
-              DateTime.tryParse(state.uri.queryParameters['started'] ?? '') ??
-                  DateTime.now(),
+        pageBuilder: (context, state) => fadeThroughPage(
+          state,
+          ActivitySessionPage(
+            activityId: state.pathParameters['activityId']!,
+            sessionId: state.pathParameters['sessionId']!,
+            startedAt:
+                DateTime.tryParse(state.uri.queryParameters['started'] ?? '') ??
+                DateTime.now(),
+          ),
         ),
       ),
       GoRoute(
         path: AppRoutes.activityCompletionPattern,
         name: 'activity-completion',
-        builder: (context, state) {
+        pageBuilder: (context, state) {
           final activityId = state.pathParameters['activityId']!;
           final secs = int.tryParse(state.uri.queryParameters['secs'] ?? '');
-          return ActivityCompletionPage(
-            activityId: activityId,
-            sessionId: state.uri.queryParameters['session'],
-            duration: secs == null ? null : Duration(seconds: secs),
+          return fadeThroughPage(
+            state,
+            ActivityCompletionPage(
+              activityId: activityId,
+              sessionId: state.uri.queryParameters['session'],
+              duration: secs == null ? null : Duration(seconds: secs),
+            ),
           );
         },
       ),
 
       // ── Authenticated + onboarded: bottom-nav shell ───────────────────────
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) =>
-            AppShell(navigationShell: navigationShell),
+      StatefulShellRoute(
+        pageBuilder: (context, state, navigationShell) =>
+            fadeThroughPage(state, AppShell(navigationShell: navigationShell)),
+        navigatorContainerBuilder: (context, navigationShell, children) =>
+            FadingBranchContainer(
+              currentIndex: navigationShell.currentIndex,
+              children: children,
+            ),
         branches: [
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: AppRoutes.home,
-              name: 'home',
-              builder: (context, state) => const DashboardPage(),
-            ),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: AppRoutes.activities,
-              name: 'activities',
-              builder: (context, state) => const ActivitiesPage(),
-            ),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: AppRoutes.progress,
-              name: 'progress',
-              builder: (context, state) => const ProgressPage(),
-            ),
-          ]),
-          StatefulShellBranch(routes: [
-            GoRoute(
-              path: AppRoutes.profile,
-              name: 'profile',
-              builder: (context, state) => const ProfilePage(),
-            ),
-          ]),
+          StatefulShellBranch(
+            observers: [PopupTracker()],
+            routes: [
+              GoRoute(
+                path: AppRoutes.home,
+                name: 'home',
+                builder: (context, state) => const DashboardPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            observers: [PopupTracker()],
+            routes: [
+              GoRoute(
+                path: AppRoutes.activities,
+                name: 'activities',
+                builder: (context, state) => const ActivitiesPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            observers: [PopupTracker()],
+            routes: [
+              GoRoute(
+                path: AppRoutes.progress,
+                name: 'progress',
+                builder: (context, state) => const ProgressPage(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            observers: [PopupTracker()],
+            routes: [
+              GoRoute(
+                path: AppRoutes.profile,
+                name: 'profile',
+                builder: (context, state) => const ProfilePage(),
+              ),
+            ],
+          ),
         ],
       ),
     ],

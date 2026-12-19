@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart' as ui_kit;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:hive_flutter/hive_flutter.dart';
@@ -101,6 +103,15 @@ class UpPrismApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: buildTheme(scheme),
       routerConfig: router,
+      // Material, Cupertino and widgets strings, for both Flutter's own
+      // widgets and the material_ui / cupertino_ui ones that
+      // adaptive_platform_ui uses (its tab bar on iOS 18 and earlier is a
+      // cupertino_ui CupertinoTabBar, which needs its localizations).
+      localizationsDelegates: const [
+        ...GlobalMaterialLocalizations.delegates,
+        ...ui_kit.GlobalMaterialLocalizations.delegates,
+      ],
+      supportedLocales: const [Locale('en')],
     );
   }
 }

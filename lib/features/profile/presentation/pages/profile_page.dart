@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../../core/widgets/feedback/offline_banner.dart';
 import '../../../../core/widgets/layout/status_bar_backing.dart';
 import '../../../../core/widgets/navigation/app_bottom_nav.dart';
 import '../../../../core/monitoring/analytics_event.dart';
@@ -322,6 +323,7 @@ class _Header extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const OfflineHeaderBanner(),
           Semantics(
             header: true,
             child: Text(

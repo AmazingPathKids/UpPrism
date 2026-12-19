@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:adaptive_platform_ui/adaptive_platform_ui.dart'
+    show PlatformInfo;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,6 +43,10 @@ class AppBottomNavItem {
 /// group (Home/Activities/Progress/Profile) — rendered once by AppShell, not
 /// duplicated per screen. See lib/core/router/app_shell.dart.
 class AppBottomNav extends ConsumerWidget {
+  /// Trial: the platform's own tab bar and back button
+  /// ([NativeTabBar], [AppBackButton]) in place of the glass ones.
+  static const useNative = true;
+
   /// On the selected tab's pill, for tests.
   static const pillKey = ValueKey('app-bottom-nav-pill');
 
@@ -107,8 +113,16 @@ class AppBottomNav extends ConsumerWidget {
   }
 
   /// Bottom padding for scroll content to clear the bar by 16.
-  static double contentPadding(BuildContext context) =>
-      bottomGap(context) + _barHeight + 16;
+  static double contentPadding(BuildContext context) {
+    if (!useNative) return bottomGap(context) + _barHeight + 16;
+    // The iOS 26 glass bar floats over the content too: about 62 tall,
+    // just above the home indicator. The Cupertino (iOS 18) and Android
+    // bars sit below the content.
+    if (PlatformInfo.isIOS26OrHigher()) {
+      return MediaQueryData.fromView(View.of(context)).padding.bottom + 62 + 16;
+    }
+    return 16;
+  }
 }
 
 /// The glass bar itself. Tap a tab, or hold anywhere on the bar and drag:
