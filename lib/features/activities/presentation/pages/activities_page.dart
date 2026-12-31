@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
 import '../../../../core/widgets/feedback/offline_banner.dart';
 import '../../../../core/widgets/navigation/app_bottom_nav.dart';
 import '../../../../core/router/app_routes.dart';
@@ -297,13 +298,18 @@ class _ActivitiesPageState extends ConsumerState<ActivitiesPage> {
 
   Future<void> _openSheet(String? childName, List<Activity> library) async {
     FocusScope.of(context).unfocus();
-    await showModalBottomSheet<void>(
+    await showAppBottomSheet<void>(
       context: context,
-      useSafeArea: true,
-      isScrollControlled: true,
       // Above the floating tab bar.
       useRootNavigator: true,
-      backgroundColor: Colors.transparent,
+      background: (scheme) => scheme.background,
+      footer: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+        child: AppButton.primary(
+          label: 'Done',
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ),
       builder: (_) => _FilterSheet(
         filters: _filters,
         childName: childName,
@@ -1292,134 +1298,105 @@ class _FilterSheetState extends ConsumerState<_FilterSheet> {
         ),
       ),
     );
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.background,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      padding: EdgeInsets.only(top: 12),
-      // Padding inside the scroll view so chip shadows aren't clipped.
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          0,
-          20,
-          MediaQuery.paddingOf(context).bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 5,
-                decoration: BoxDecoration(
-                  color: scheme.border,
-                  borderRadius: BorderRadius.circular(3),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 0),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Filters',
+                  style: AppTypography.typeSection.copyWith(
+                    color: scheme.textPrimary,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Filters',
-                    style: AppTypography.typeSection.copyWith(
-                      color: scheme.textPrimary,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: _f.sheetActive
-                      ? () => _set(
-                          _f.copyWith(
-                            domain: () => null,
-                            maxMinutes: () => null,
-                            allAges: false,
-                            difficulty: () => null,
-                          ),
-                        )
-                      : null,
-                  child: const Text('Reset'),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.space4),
-            label('Area'),
-            Wrap(
-              spacing: AppSpacing.space2,
-              runSpacing: AppSpacing.space2,
-              children: [
-                _Chip(
-                  label: 'All',
-                  selected: _f.domain == null,
-                  onTap: () => _set(_f.copyWith(domain: () => null)),
-                ),
-                for (final d in QuestionnaireFlow.domains)
-                  _Chip(
-                    label: d.name,
-                    selected: _f.domain == d.code,
-                    onTap: () => _set(_f.copyWith(domain: () => d.code)),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            label('Time'),
-            Wrap(
-              spacing: AppSpacing.space2,
-              runSpacing: AppSpacing.space2,
-              children: [
-                for (final m in const [null, 5, 10, 15])
-                  _Chip(
-                    label: m == null ? 'Any length' : 'Up to $m min',
-                    selected: _f.maxMinutes == m,
-                    onTap: () => _set(_f.copyWith(maxMinutes: () => m)),
-                  ),
-              ],
-            ),
-            if (widget.levels.length > 1) ...[
-              const SizedBox(height: 20),
-              label('Difficulty'),
-              Wrap(
-                spacing: AppSpacing.space2,
-                runSpacing: AppSpacing.space2,
-                children: [
-                  for (final l in [null, ...widget.levels])
-                    _Chip(
-                      label: l == null ? 'Any' : _difficulty(l),
-                      selected: _f.difficulty == l,
-                      onTap: () => _set(_f.copyWith(difficulty: () => l)),
-                    ),
-                ],
+              TextButton(
+                onPressed: _f.sheetActive
+                    ? () => _set(
+                        _f.copyWith(
+                          domain: () => null,
+                          maxMinutes: () => null,
+                          allAges: false,
+                          difficulty: () => null,
+                        ),
+                      )
+                    : null,
+                child: const Text('Reset'),
               ),
             ],
+          ),
+          const SizedBox(height: AppSpacing.space4),
+          label('Area'),
+          Wrap(
+            spacing: AppSpacing.space2,
+            runSpacing: AppSpacing.space2,
+            children: [
+              _Chip(
+                label: 'All',
+                selected: _f.domain == null,
+                onTap: () => _set(_f.copyWith(domain: () => null)),
+              ),
+              for (final d in QuestionnaireFlow.domains)
+                _Chip(
+                  label: d.name,
+                  selected: _f.domain == d.code,
+                  onTap: () => _set(_f.copyWith(domain: () => d.code)),
+                ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          label('Time'),
+          Wrap(
+            spacing: AppSpacing.space2,
+            runSpacing: AppSpacing.space2,
+            children: [
+              for (final m in const [null, 5, 10, 15])
+                _Chip(
+                  label: m == null ? 'Any length' : 'Up to $m min',
+                  selected: _f.maxMinutes == m,
+                  onTap: () => _set(_f.copyWith(maxMinutes: () => m)),
+                ),
+            ],
+          ),
+          if (widget.levels.length > 1) ...[
             const SizedBox(height: 20),
-            label('Ages'),
+            label('Difficulty'),
             Wrap(
               spacing: AppSpacing.space2,
               runSpacing: AppSpacing.space2,
               children: [
-                _Chip(
-                  label: name == null ? "Your child's age" : "$name's age",
-                  selected: !_f.allAges,
-                  onTap: () => _set(_f.copyWith(allAges: false)),
-                ),
-                _Chip(
-                  label: 'All ages',
-                  selected: _f.allAges,
-                  onTap: () => _set(_f.copyWith(allAges: true)),
-                ),
+                for (final l in [null, ...widget.levels])
+                  _Chip(
+                    label: l == null ? 'Any' : _difficulty(l),
+                    selected: _f.difficulty == l,
+                    onTap: () => _set(_f.copyWith(difficulty: () => l)),
+                  ),
               ],
             ),
-            const SizedBox(height: 28),
-            AppButton.primary(
-              label: 'Done',
-              onPressed: () => Navigator.of(context).pop(),
-            ),
           ],
-        ),
+          const SizedBox(height: 20),
+          label('Ages'),
+          Wrap(
+            spacing: AppSpacing.space2,
+            runSpacing: AppSpacing.space2,
+            children: [
+              _Chip(
+                label: name == null ? "Your child's age" : "$name's age",
+                selected: !_f.allAges,
+                onTap: () => _set(_f.copyWith(allAges: false)),
+              ),
+              _Chip(
+                label: 'All ages',
+                selected: _f.allAges,
+                onTap: () => _set(_f.copyWith(allAges: true)),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

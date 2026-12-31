@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/app_routes.dart';
-import '../../../../core/services/navigation_service.dart';
 import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
@@ -19,7 +18,8 @@ import '../../../onboarding/data/intro_seen_store.dart';
 class SplashPage extends ConsumerStatefulWidget {
   const SplashPage({super.key});
 
-  /// How long the splash stays up — also the progress bar's run time.
+  /// How long the splash stays up when signed out — also the progress bar's
+  /// run time.
   static const duration = Duration(milliseconds: 1800);
 
   @override
@@ -40,12 +40,12 @@ class _SplashPageState extends ConsumerState<SplashPage>
 
   Future<void> _navigateWhenReady() async {
     final introSeen = IntroSeenStore.isSeen();
-    // A restored session needs its child too (name, age, theme), the same
-    // as after signing in. Loads during the splash, so no extra wait.
-    final child = NavigationService.loadActiveChildIfAny(ref);
-    await Future<void>.delayed(SplashPage.duration);
+    // Signed in: go straight away. The splash stays up while the router
+    // checks where they belong.
+    if (!ref.read(authProvider).isAuthenticated) {
+      await Future<void>.delayed(SplashPage.duration);
+    }
     final seen = await introSeen;
-    await child;
     if (!mounted) return;
     final auth = ref.read(authProvider);
     context.go(

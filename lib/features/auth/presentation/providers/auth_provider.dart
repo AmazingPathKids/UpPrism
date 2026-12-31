@@ -82,7 +82,11 @@ class AuthNotifier extends StateNotifier<AppAuthState> {
       SignOutIntent.restoreFailed = false;
     }
 
-    _authSubscription = SupabaseService.authStateChanges.listen(onAuthEvent);
+    // Errors here are failed background refreshes; the SDK keeps retrying.
+    _authSubscription = SupabaseService.authStateChanges.listen(
+      onAuthEvent,
+      onError: (Object _) {},
+    );
   }
 
   /// One auth event from Supabase. Public so tests can drive it.

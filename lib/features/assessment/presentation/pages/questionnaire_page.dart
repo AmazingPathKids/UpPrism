@@ -13,6 +13,7 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
 import '../../../../core/widgets/buttons/app_back_button.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
@@ -982,55 +983,52 @@ class _QuestionScreen extends ConsumerWidget {
 
   void _showAnswerHelp(BuildContext context, AppColorScheme scheme) {
     final name = childName ?? 'your child';
-    showModalBottomSheet<void>(
+    showAppBottomSheet<void>(
       context: context,
-      backgroundColor: scheme.background,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-      ),
-      builder: (_) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.space5),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
                 'Not sure which to pick?',
-                style: AppTypography.typeFeature.copyWith(
+                style: AppTypography.typeSection.copyWith(
                   color: scheme.textPrimary,
                 ),
               ),
-              const SizedBox(height: AppSpacing.space2),
-              Text(
-                "Think about the last few weeks. Pick what you've seen $name "
-                "do most often. There are no wrong answers, and you can "
-                'change it later.',
-                style: AppTypography.typeBody.copyWith(
-                  color: scheme.textSecondary,
-                ),
+            ),
+            const SizedBox(height: AppSpacing.space2),
+            Text(
+              "Think about the last few weeks. Pick what you've seen $name "
+              "do most often. There are no wrong answers, and you can "
+              'change it later.',
+              style: AppTypography.typeBody.copyWith(
+                color: scheme.textSecondary,
               ),
-              const SizedBox(height: AppSpacing.space4),
-              for (final option in flow.set.answerOptions)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.space3),
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(
-                          text: '${option.label}: ',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        TextSpan(text: _description(option.score)),
-                      ],
-                    ),
-                    style: AppTypography.typeBody.copyWith(
-                      color: scheme.textPrimary,
-                    ),
+            ),
+            const SizedBox(height: AppSpacing.space4),
+            for (final option in flow.set.answerOptions)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.space3),
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '${option.label}: ',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      TextSpan(text: _description(option.score)),
+                    ],
+                  ),
+                  style: AppTypography.typeBody.copyWith(
+                    color: scheme.textPrimary,
                   ),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );

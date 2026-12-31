@@ -27,6 +27,7 @@ import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/progress/presentation/pages/progress_page.dart';
 import '../../features/splash/presentation/pages/splash_page.dart';
 import '../widgets/navigation/nav_tint.dart';
+import '../widgets/feedback/connection_screen.dart';
 import '../widgets/feedback/not_found_screen.dart';
 import 'app_page_transitions.dart';
 import 'app_routes.dart';
@@ -129,6 +130,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             fadeThroughPage(state, const ResetPasswordPage()),
       ),
 
+      GoRoute(
+        path: AppRoutes.connection,
+        name: 'connection',
+        pageBuilder: (context, state) =>
+            fadeThroughPage(state, const ConnectionScreen()),
+      ),
+
       // ── Onboarding group ──────────────────────────────────────────────────
       GoRoute(
         path: AppRoutes.onboardingConsent,
@@ -163,7 +171,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.privacy,
         name: 'privacy',
-        builder: (context, state) => const PrivacyPage(),
+        pageBuilder: (context, state) => slidePage(state, const PrivacyPage()),
       ),
       GoRoute(
         path: AppRoutes.checkIn,
@@ -180,19 +188,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.editChild,
         name: 'edit-child',
-        builder: (context, state) => const ChildProfilePage(editing: true),
+        pageBuilder: (context, state) =>
+            slidePage(state, const ChildProfilePage(editing: true)),
       ),
       GoRoute(
         path: AppRoutes.activityPattern,
         name: 'activity',
-        builder: (context, state) {
-          final activityId = state.pathParameters['activityId']!;
-          return ActivityPage(
-            activityId: activityId,
+        pageBuilder: (context, state) => slidePage(
+          state,
+          ActivityPage(
+            activityId: state.pathParameters['activityId']!,
             todaysPick: state.uri.queryParameters['from'] == 'pick',
             recommendationId: state.uri.queryParameters['rec'],
-          );
-        },
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.activitySessionPattern,

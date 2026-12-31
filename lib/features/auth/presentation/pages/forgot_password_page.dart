@@ -9,6 +9,7 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/inputs/app_text_field.dart';
 import '../../data/auth_gateway.dart';
@@ -134,31 +135,26 @@ class _ForgotPasswordPageState extends ConsumerState<ForgotPasswordPage> {
   Future<void> _openEmailApp(List<EmailApp> apps) async {
     if (apps.length == 1) return openEmailApp(apps.single);
     final scheme = ref.read(activeColorSchemeProvider);
-    final picked = await showModalBottomSheet<EmailApp>(
+    final picked = await showAppBottomSheet<EmailApp>(
       context: context,
-      backgroundColor: scheme.surface,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final app in apps)
-              ListTile(
-                leading: Icon(
-                  AppIcons.envelopeSimple,
-                  color: scheme.textSecondary,
-                ),
-                title: Text(
-                  'Open ${app.name}',
-                  style: AppTypography.typeBody.copyWith(
-                    color: scheme.textPrimary,
-                  ),
-                ),
-                onTap: () => Navigator.of(context).pop(app),
+      builder: (context) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final app in apps)
+            ListTile(
+              leading: Icon(
+                AppIcons.envelopeSimple,
+                color: scheme.textSecondary,
               ),
-            const SizedBox(height: AppSpacing.space2),
-          ],
-        ),
+              title: Text(
+                'Open ${app.name}',
+                style: AppTypography.typeBody.copyWith(
+                  color: scheme.textPrimary,
+                ),
+              ),
+              onTap: () => Navigator.of(context).pop(app),
+            ),
+        ],
       ),
     );
     if (picked != null) await openEmailApp(picked);
