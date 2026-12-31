@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' as ui_kit;
 import 'package:go_router/go_router.dart';
 
 import 'package:upprism/core/router/app_routes.dart';
@@ -223,6 +224,8 @@ void main() {
         UncontrolledProviderScope(
           container: container,
           child: MaterialApp.router(
+            localizationsDelegates:
+                ui_kit.GlobalMaterialLocalizations.delegates,
             routerConfig: GoRouter(
               routes: [
                 GoRoute(path: '/', builder: (_, __) => const ResultsPage()),

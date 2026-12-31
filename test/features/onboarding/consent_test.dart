@@ -266,8 +266,11 @@ void main() {
       );
     });
 
-    test('fails closed when the lookup fails', () async {
-      expect(await satisfied(_FakeConsents()..fail = true), isFalse);
+    test("throws when the lookup fails, so it isn't taken for a no", () async {
+      await expectLater(
+        satisfied(_FakeConsents()..fail = true),
+        throwsA(anything),
+      );
     });
   });
 }

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/presentation/providers/auth_provider.dart';
@@ -36,7 +38,9 @@ abstract class OnboardingStepCheck {
   /// Where to redirect the user if [isSatisfied] returns false.
   String get routePath;
 
-  /// Whether this user has completed this step.
+  /// Whether this user has completed this step. Throws when that can't be
+  /// checked (offline, server down): "couldn't check" is not "not done", so
+  /// the guard shows the connection screen instead of this step.
   Future<bool> isSatisfied(Ref ref, String userId);
 }
 
@@ -50,15 +54,10 @@ class ConsentStepCheck extends OnboardingStepCheck {
   Future<bool> isSatisfied(Ref ref, String userId) async {
     // Every required acknowledgement, for the current wording. A new
     // ConsentDocument.version sends everyone back here once.
-    try {
-      final accepted = await ref
-          .read(consentRepositoryProvider)
-          .acceptedTypes(userId);
-      return accepted.containsAll(ConsentDocument.required);
-    } catch (_) {
-      // Fail closed, like the other steps.
-      return false;
-    }
+    final accepted = await ref
+        .read(consentRepositoryProvider)
+        .acceptedTypes(userId);
+    return accepted.containsAll(ConsentDocument.required);
   }
 }
 
@@ -70,24 +69,18 @@ class ChildProfileStepCheck extends OnboardingStepCheck {
 
   @override
   Future<bool> isSatisfied(Ref ref, String userId) async {
-    try {
-      // Direct Supabase read (RLS-scoped to this user), per the
-      // reads-go-direct architecture rule — no backend endpoint for this.
-      // FT-018: a child exists for this parent once they hold an active
-      // caregiver row; create_child_profile writes both together.
-      final response = await SupabaseService.client
-          .from('child_caregivers')
-          .select('child_id')
-          .eq('user_id', userId)
-          .eq('is_active', true)
-          .limit(1)
-          .maybeSingle();
-      return response != null;
-    } catch (_) {
-      // Fail closed: a query error is treated as "not satisfied", not as
-      // "let them through" — see the guard's fail-closed policy below.
-      return false;
-    }
+    // Direct Supabase read (RLS-scoped to this user), per the
+    // reads-go-direct architecture rule — no backend endpoint for this.
+    // FT-018: a child exists for this parent once they hold an active
+    // caregiver row; create_child_profile writes both together.
+    final response = await SupabaseService.client
+        .from('child_caregivers')
+        .select('child_id')
+        .eq('user_id', userId)
+        .eq('is_active', true)
+        .limit(1)
+        .maybeSingle();
+    return response != null;
   }
 }
 
@@ -99,33 +92,29 @@ class AssessmentStepCheck extends OnboardingStepCheck {
 
   @override
   Future<bool> isSatisfied(Ref ref, String userId) async {
-    try {
-      // Done once a check-in is scored: score_assessment sets
-      // completed_at (FT-030). Until then the parent stays on the
-      // questionnaire, which resumes or finishes their check-in.
-      // FT-030: children link to parents through child_caregivers (there
-      // is no children.parent_id), the same lookup as the other steps.
-      final link = await SupabaseService.client
-          .from('child_caregivers')
-          .select('child_id')
-          .eq('user_id', userId)
-          .eq('is_active', true)
-          .limit(1)
-          .maybeSingle();
-      if (link == null) return false;
-      final childId = link['child_id'] as String;
+    // Done once a check-in is scored: score_assessment sets
+    // completed_at (FT-030). Until then the parent stays on the
+    // questionnaire, which resumes or finishes their check-in.
+    // FT-030: children link to parents through child_caregivers (there
+    // is no children.parent_id), the same lookup as the other steps.
+    final link = await SupabaseService.client
+        .from('child_caregivers')
+        .select('child_id')
+        .eq('user_id', userId)
+        .eq('is_active', true)
+        .limit(1)
+        .maybeSingle();
+    if (link == null) return false;
+    final childId = link['child_id'] as String;
 
-      final assessment = await SupabaseService.client
-          .from('assessments')
-          .select('id')
-          .eq('child_id', childId)
-          .not('completed_at', 'is', null)
-          .limit(1)
-          .maybeSingle();
-      return assessment != null;
-    } catch (_) {
-      return false;
-    }
+    final assessment = await SupabaseService.client
+        .from('assessments')
+        .select('id')
+        .eq('child_id', childId)
+        .not('completed_at', 'is', null)
+        .limit(1)
+        .maybeSingle();
+    return assessment != null;
   }
 }
 
@@ -140,25 +129,21 @@ class PrioritiesStepCheck extends OnboardingStepCheck {
     // FT-070: Home and the tabs stay locked until three focus areas are
     // chosen. Saving them is FT-034; until then nobody passes this step,
     // which is the intended lock.
-    try {
-      final link = await SupabaseService.client
-          .from('child_caregivers')
-          .select('child_id')
-          .eq('user_id', userId)
-          .eq('is_active', true)
-          .limit(1)
-          .maybeSingle();
-      if (link == null) return false;
-      final rows = await SupabaseService.client
-          .from('child_priorities')
-          .select('id')
-          .eq('child_id', link['child_id'] as String)
-          .eq('is_active', true);
-      // One active row per rank (1-3).
-      return rows.length >= 3;
-    } catch (_) {
-      return false;
-    }
+    final link = await SupabaseService.client
+        .from('child_caregivers')
+        .select('child_id')
+        .eq('user_id', userId)
+        .eq('is_active', true)
+        .limit(1)
+        .maybeSingle();
+    if (link == null) return false;
+    final rows = await SupabaseService.client
+        .from('child_priorities')
+        .select('id')
+        .eq('child_id', link['child_id'] as String)
+        .eq('is_active', true);
+    // One active row per rank (1-3).
+    return rows.length >= 3;
   }
 }
 
@@ -253,6 +238,11 @@ final onboardingCompleteCacheProvider =
       OnboardingCompleteCache.new,
     );
 
+/// How long the guard waits for the onboarding checks. The SDK retries each
+/// query, and its token refresh, for close to a minute when the server can't
+/// be reached.
+const onboardingCheckLimit = Duration(seconds: 10);
+
 /// Wraps [resolveOnboardingRedirect] with the cache above: once [userId]
 /// has resolved fully complete this session, later calls return `null`
 /// immediately without invoking any step's [OnboardingStepCheck.isSatisfied]
@@ -266,7 +256,11 @@ Future<String?> resolveOnboardingRedirectCached(
   final cache = ref.read(onboardingCompleteCacheProvider.notifier);
   if (cache.isComplete(userId)) return null;
 
-  final result = await resolveOnboardingRedirect(ref, userId, steps: steps);
+  final result = await resolveOnboardingRedirect(
+    ref,
+    userId,
+    steps: steps,
+  ).timeout(onboardingCheckLimit);
   if (result == null) cache.markComplete(userId);
   return result;
 }
@@ -346,24 +340,35 @@ Future<String?> evaluateRedirectFor(
   // Authenticated from here on.
   final userId = authState.user!.id;
 
-  // Authenticated user hit a signed-out-only screen (sign-in/sign-up/
-  // welcome/forgot-password) or /splash — route them into the app instead
-  // of showing them the auth form again.
-  if (AppRoutes.authOnly.contains(location) || location == AppRoutes.splash) {
-    final firstUnmet = await resolveOnboardingRedirectCached(
+  // Nothing is on screen until the first redirect finishes, so the splash
+  // never waits on the server. It heads Home itself, and stays up while the
+  // checks below run.
+  if (location == AppRoutes.splash) return null;
+
+  // Reached from a failed check below. GoRouter runs the guard again on the
+  // page it was sent to, so checking here would double the wait; the screen
+  // rechecks and leaves by itself.
+  if (location == AppRoutes.connection) return null;
+
+  // ── 2. Onboarding-step resolver ──────────────────────────────────────
+  final String? firstUnmet;
+  try {
+    firstUnmet = await resolveOnboardingRedirectCached(
       ref,
       userId,
       steps: steps,
     );
-    return firstUnmet ?? AppRoutes.home;
+  } catch (_) {
+    // Still closed: no guarded screen opens until the checks succeed.
+    return AppRoutes.connection;
   }
 
-  // ── 2. Onboarding-step resolver ──────────────────────────────────────
-  final firstUnmet = await resolveOnboardingRedirectCached(
-    ref,
-    userId,
-    steps: steps,
-  );
+  // Authenticated user hit a signed-out-only screen (sign-in/sign-up/
+  // welcome/forgot-password) — route them into the app instead of showing
+  // them the auth form again.
+  if (AppRoutes.authOnly.contains(location)) {
+    return firstUnmet ?? AppRoutes.home;
+  }
 
   if (firstUnmet != null) {
     // Already exactly on the step they need — render it.

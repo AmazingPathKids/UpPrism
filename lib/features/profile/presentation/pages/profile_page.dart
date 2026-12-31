@@ -19,6 +19,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/hold_to_confirm_button.dart';
 import '../../../../core/widgets/feedback/app_snackbar.dart';
+import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
 import '../../../assessment/domain/results_sections.dart';
 import '../../../auth/data/auth_gateway.dart';
@@ -227,12 +228,16 @@ class ProfilePage extends ConsumerWidget {
       builder: (context) => _Sheet(
         title: "${child.name}'s focus areas",
         children: [
-          for (final f in focus)
-            _SheetLine(
-              '${f.rank}. ${ResultsSections.nameOf(f.domainCode)}'
-              '${f.displayLevel == null ? '' : ', ${f.displayLevel}'}',
-            ),
-          const SizedBox(height: 8),
+          _Group(
+            rows: [
+              for (final f in focus)
+                _InfoRow(
+                  '${f.rank}. ${ResultsSections.nameOf(f.domainCode)}',
+                  value: f.displayLevel,
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
           const _SheetNote(
             'They come from the latest questionnaire. Take it again from '
             'Progress, Development to choose new ones.',
@@ -276,7 +281,7 @@ class ProfilePage extends ConsumerWidget {
     String version = '';
     try {
       final info = await PackageInfo.fromPlatform();
-      version = 'Version ${info.version} (${info.buildNumber})';
+      version = '${info.version} (${info.buildNumber})';
     } catch (_) {}
     if (!context.mounted) return;
     showAppBottomSheet<void>(
@@ -285,15 +290,18 @@ class ProfilePage extends ConsumerWidget {
       builder: (_) => _Sheet(
         title: 'About UpPrism',
         children: [
-          const _SheetNote(
-            'UpPrism helps you notice what your child is doing and practise '
-            'together at home. It is not a diagnosis and does not replace a '
-            'professional.',
+          _Group(
+            rows: [
+              const _InfoRow(
+                'Support, not a diagnosis',
+                body:
+                    'UpPrism helps you notice what your child is doing and '
+                    'practise together at home. It is not a diagnosis and '
+                    'does not replace a professional.',
+              ),
+              if (version.isNotEmpty) _InfoRow('Version', value: version),
+            ],
           ),
-          if (version.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            _SheetNote(version),
-          ],
         ],
       ),
     );
@@ -575,7 +583,7 @@ class _Sheet extends ConsumerWidget {
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -589,30 +597,9 @@ class _Sheet extends ConsumerWidget {
                 ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             ...children,
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SheetLine extends ConsumerWidget {
-  final String text;
-
-  const _SheetLine(this.text);
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = ref.watch(activeColorSchemeProvider);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      child: Text(
-        text,
-        style: AppTypography.typeBody.copyWith(
-          fontWeight: FontWeight.w500,
-          color: scheme.textPrimary,
         ),
       ),
     );
@@ -645,6 +632,61 @@ String themeName(ThemeFamily f) => switch (f) {
 /// Theme (Original, Ocean, Blossom) and mode (System, Light, Dark), each
 /// with a small preview drawn in its own colours. The theme is remembered
 /// per child on this device; the mode is for the whole app.
+/// A row in a sheet's card: a line of text, an optional note under it and
+/// an optional value on the right.
+class _InfoRow extends ConsumerWidget {
+  final String title;
+  final String? body;
+  final String? value;
+
+  const _InfoRow(this.title, {this.body, this.value});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.typeBody.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: scheme.textPrimary,
+                  ),
+                ),
+                if (body != null) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    body!,
+                    style: AppTypography.typeBody.copyWith(
+                      color: scheme.textSecondary,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (value != null) ...[
+            const SizedBox(width: 12),
+            Text(
+              value!,
+              style: AppTypography.typeBody.copyWith(
+                color: scheme.textSecondary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _AppearanceSheet extends ConsumerWidget {
   final String? childId;
 
@@ -1196,12 +1238,8 @@ class _HelpSheetState extends ConsumerState<_HelpSheet> {
     return _Sheet(
       title: 'Help and support',
       children: [
-        for (final (q, a) in _faqs) ...[
-          Semantics(header: true, child: _SheetLine(q)),
-          _SheetNote(a),
-          const SizedBox(height: 12),
-        ],
-        const SizedBox(height: 8),
+        _Group(rows: [for (final (q, a) in _faqs) _InfoRow(q, body: a)]),
+        const SizedBox(height: 20),
         if (_noMailApp) ...[
           Text(
             'No mail app opened. You can write to us at:',
@@ -1217,24 +1255,14 @@ class _HelpSheetState extends ConsumerState<_HelpSheet> {
           ),
           const SizedBox(height: 16),
         ],
-        FilledButton(
+        AppButton.primary(
           key: const ValueKey('help-email-us'),
+          label: !_noMailApp
+              ? 'Email us'
+              : _copied
+              ? 'Copied'
+              : 'Copy email address',
           onPressed: _noMailApp ? _copy : _email,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(54),
-            backgroundColor: scheme.primary,
-            shape: const StadiumBorder(),
-          ),
-          child: Text(
-            !_noMailApp
-                ? 'Email us'
-                : _copied
-                ? 'Copied'
-                : 'Copy email address',
-            style: AppTypography.typeBodyStrong.copyWith(
-              color: scheme.onPrimary,
-            ),
-          ),
         ),
       ],
     );

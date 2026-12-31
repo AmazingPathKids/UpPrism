@@ -101,5 +101,9 @@ class AppRoutes {
       '/activity/:activityId/session/:sessionId';
   static const activityCompletionPattern = '/activity/:activityId/completion';
 
+  /// Shown to a signed-in parent when the server can't be reached to check
+  /// where they belong (see route_guards.dart).
+  static const connection = '/connection';
+
   static const notFound = '/not-found';
 }

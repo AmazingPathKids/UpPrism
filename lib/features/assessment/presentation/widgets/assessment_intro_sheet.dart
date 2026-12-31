@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
 import '../../../../core/widgets/brand/brand_lockup.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
 import '../../../onboarding/data/child_repository.dart';
@@ -49,14 +49,34 @@ Future<AssessmentIntroChoice?> showAssessmentIntroSheet(
   required String childName,
   ChildGender? gender,
 }) {
-  return showModalBottomSheet<AssessmentIntroChoice>(
+  return showAppBottomSheet<AssessmentIntroChoice>(
     context: context,
-    isScrollControlled: true,
-    // Keeps the sheet below the status bar and Dynamic Island.
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
-    barrierColor: AppColors.scrim,
+    // The cards are surface-coloured.
+    background: (scheme) => scheme.background,
     builder: (_) => AssessmentIntroSheet(childName: childName, gender: gender),
+    // Pinned, so Start and Not now are always in reach.
+    footer: (context) => Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppButton.primary(
+            label: 'Start questionnaire',
+            trailingIcon: AppIcons.arrowRight,
+            onPressed: () =>
+                Navigator.of(context).pop(AssessmentIntroChoice.start),
+          ),
+          const SizedBox(height: AppSpacing.space2),
+          AppButton.tertiary(
+            label: 'Not now',
+            expand: true,
+            onPressed: () =>
+                Navigator.of(context).pop(AssessmentIntroChoice.notNow),
+          ),
+        ],
+      ),
+    ),
   );
 }
 
@@ -80,171 +100,100 @@ class AssessmentIntroSheet extends ConsumerWidget {
       _ => 'their',
     };
 
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // One line at any text size: shrink rather than break the word.
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const UpPrismMark(size: 28),
-              const SizedBox(width: AppSpacing.space2),
-              Text(
-                'Questionnaire',
-                style: AppTypography.typeFeature.copyWith(
-                  color: scheme.primaryStrong,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // One line at any text size: shrink rather than break the word.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const UpPrismMark(size: 28),
+                const SizedBox(width: AppSpacing.space2),
+                Text(
+                  'Questionnaire',
+                  style: AppTypography.typeFeature.copyWith(
+                    color: scheme.primaryStrong,
+                  ),
                 ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.space3),
-        Semantics(
-          header: true,
-          child: Text(
-            'Before you start',
-            textAlign: TextAlign.center,
-            style: AppTypography.typeTitle.copyWith(color: scheme.textPrimary),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.space2),
-        Text(
-          'Here\'s what to expect in $childName\'s questionnaire.',
-          textAlign: TextAlign.center,
-          style: AppTypography.typeBody.copyWith(color: scheme.textSecondary),
-        ),
-        const SizedBox(height: AppSpacing.space5),
-        _Card(
-          children: [
-            _FactRow(
-              lead: _BigNumber('40'),
-              title: 'Simple questions',
-              body: 'About 10 to 15 minutes in total',
+              ],
             ),
-            _FactRow(
-              lead: _BigNumber('8'),
-              title: 'Areas of development',
-              body: areas,
-            ),
-            _FactRow(
-              lead: Icon(
-                AppIcons.pauseFill,
-                size: 36,
+          ),
+          const SizedBox(height: AppSpacing.space3),
+          Semantics(
+            header: true,
+            child: Text(
+              'Before you start',
+              textAlign: TextAlign.center,
+              style: AppTypography.typeTitle.copyWith(
                 color: scheme.textPrimary,
               ),
-              title: 'Stop anytime',
-              body: 'Your answers save, and you pick up at the same question',
             ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.space4),
-        _Card(
-          heading: 'How to answer',
-          children: [
-            _FactRow(
-              lead: const _Dots(0),
-              title: 'Not yet',
-              body: 'You haven\'t seen $childName do this yet',
-            ),
-            _FactRow(
-              lead: const _Dots(2),
-              title: 'Sometimes',
-              body: 'Now and then, or with a little help',
-            ),
-            _FactRow(
-              lead: const _Dots(3),
-              title: 'Consistently',
-              body: 'Most days, on $pronoun own',
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.space4),
-        Text(
-          'This isn\'t a diagnosis. It shows where $childName is today, and '
-          'you can take it again any time from Progress.',
-          textAlign: TextAlign.center,
-          style: AppTypography.typeLabel.copyWith(color: scheme.textSecondary),
-        ),
-      ],
-    );
-
-    // Sheet shell with the actions pinned below the scrolling content, so
-    // Start and Not now are always in reach (deck slide 3).
-    // The sheet colour runs to the screen's bottom edge; only the content
-    // keeps clear of the home indicator. A small gap stays above the sheet
-    // so it reads as a sheet, not a page.
-    return LayoutBuilder(
-      builder: (context, constraints) => Container(
-        constraints: BoxConstraints(
-          maxHeight: constraints.maxHeight - AppSpacing.space4,
-        ),
-        decoration: BoxDecoration(
-          color: scheme.background,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(AppRadius.xl),
           ),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          const SizedBox(height: AppSpacing.space2),
+          Text(
+            'Here\'s what to expect in $childName\'s questionnaire.',
+            textAlign: TextAlign.center,
+            style: AppTypography.typeBody.copyWith(color: scheme.textSecondary),
+          ),
+          const SizedBox(height: AppSpacing.space5),
+          _Card(
             children: [
-              Center(
-                child: Container(
-                  margin: const EdgeInsets.only(top: AppSpacing.space3),
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: scheme.border,
-                    borderRadius: AppRadius.pillRadius,
-                  ),
-                ),
+              _FactRow(
+                lead: _BigNumber('40'),
+                title: 'Simple questions',
+                body: 'About 10 to 15 minutes in total',
               ),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpacing.space5,
-                    AppSpacing.space4,
-                    AppSpacing.space5,
-                    AppSpacing.space2,
-                  ),
-                  child: content,
-                ),
+              _FactRow(
+                lead: _BigNumber('8'),
+                title: 'Areas of development',
+                body: areas,
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.space5,
-                  AppSpacing.space3,
-                  AppSpacing.space5,
-                  AppSpacing.space2,
+              _FactRow(
+                lead: Icon(
+                  AppIcons.pauseFill,
+                  size: 36,
+                  color: scheme.textPrimary,
                 ),
-                child: AppButton.primary(
-                  label: 'Start questionnaire',
-                  trailingIcon: AppIcons.arrowRight,
-                  onPressed: () =>
-                      Navigator.of(context).pop(AssessmentIntroChoice.start),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.space5,
-                  0,
-                  AppSpacing.space5,
-                  AppSpacing.space3,
-                ),
-                child: AppButton.tertiary(
-                  label: 'Not now',
-                  expand: true,
-                  onPressed: () =>
-                      Navigator.of(context).pop(AssessmentIntroChoice.notNow),
-                ),
+                title: 'Stop anytime',
+                body: 'Your answers save, and you pick up at the same question',
               ),
             ],
           ),
-        ),
+          const SizedBox(height: AppSpacing.space4),
+          _Card(
+            heading: 'How to answer',
+            children: [
+              _FactRow(
+                lead: const _Dots(0),
+                title: 'Not yet',
+                body: 'You haven\'t seen $childName do this yet',
+              ),
+              _FactRow(
+                lead: const _Dots(2),
+                title: 'Sometimes',
+                body: 'Now and then, or with a little help',
+              ),
+              _FactRow(
+                lead: const _Dots(3),
+                title: 'Consistently',
+                body: 'Most days, on $pronoun own',
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.space4),
+          Text(
+            'This isn\'t a diagnosis. It shows where $childName is today, and '
+            'you can take it again any time from Progress.',
+            textAlign: TextAlign.center,
+            style: AppTypography.typeLabel.copyWith(
+              color: scheme.textSecondary,
+            ),
+          ),
+        ],
       ),
     );
   }

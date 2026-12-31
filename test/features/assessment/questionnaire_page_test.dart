@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' as ui_kit;
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -224,6 +225,8 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp.router(
+          // The system sheet on Android is a material_ui one.
+          localizationsDelegates: ui_kit.GlobalMaterialLocalizations.delegates,
           routerConfig: GoRouter(
             routes: [
               GoRoute(path: '/', builder: (_, _) => const QuestionnairePage()),
@@ -245,6 +248,19 @@ void main() {
     await tester.pumpAndSettle();
     await expectAccessible(tester);
   });
+  testWidgets('"Not sure which to pick?" explains the answers', (tester) async {
+    await open(tester);
+    await tester.ensureVisible(find.text('Not sure which to pick?'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Not sure which to pick?'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('Think about the last few weeks'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Consistently: '), findsOneWidget);
+  });
+
   testWidgets('Next with no answer says why and moves nowhere', (tester) async {
     await open(tester);
     expect(find.text('Does Maya stack blocks 0?'), findsOneWidget);
@@ -458,7 +474,10 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('1 of 2 answered'), findsOneWidget);
-        expect(find.textContaining('Next up: ', findRichText: true), findsOneWidget);
+        expect(
+          find.textContaining('Next up: ', findRichText: true),
+          findsOneWidget,
+        );
         expect(find.textContaining('Her plan and dashboard'), findsOneWidget);
 
         await tester.tap(find.text('Continue questionnaire'));

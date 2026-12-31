@@ -92,9 +92,13 @@ class AuthService {
         return;
       } on AuthException {
         SignOutIntent.restoreFailed = true;
-        try {
-          await SupabaseService.auth.signOut(scope: SignOutScope.local);
-        } catch (_) {}
+        // The SDK normally drops a rejected session itself. A second signed-out
+        // event would clear "Your session expired" if the app is already up.
+        if (SupabaseService.auth.currentSession != null) {
+          try {
+            await SupabaseService.auth.signOut(scope: SignOutScope.local);
+          } catch (_) {}
+        }
         await ApiClient.clearToken();
         return;
       } catch (_) {

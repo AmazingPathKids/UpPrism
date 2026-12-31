@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' as ui_kit;
 import 'package:go_router/go_router.dart';
 
 import 'package:upprism/features/assessment/data/ai_summary_repository.dart';
@@ -205,6 +206,8 @@ void main() {
         child: MediaQuery(
           data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
           child: MaterialApp.router(
+            localizationsDelegates:
+                ui_kit.GlobalMaterialLocalizations.delegates,
             routerConfig: GoRouter(
               initialLocation: '/progress',
               routes: [
@@ -541,10 +544,14 @@ void main() {
     await tester.tap(again);
     await tester.pumpAndSettle();
     expect(find.textContaining("follow Maya's age today"), findsOneWidget);
+    await tester.ensureVisible(find.text('Not now'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Not now'));
     await tester.pumpAndSettle();
     expect(find.text('Questionnaire'), findsNothing);
     await tester.tap(again);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Start'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();

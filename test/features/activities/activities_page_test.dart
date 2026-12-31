@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' as ui_kit;
 import 'package:go_router/go_router.dart';
 
 import 'package:upprism/features/activities/data/activity_repository.dart';
@@ -141,6 +142,9 @@ void main() {
         child: MediaQuery(
           data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
           child: MaterialApp.router(
+            // The system sheet on Android is a material_ui one.
+            localizationsDelegates:
+                ui_kit.GlobalMaterialLocalizations.delegates,
             routerConfig: GoRouter(
               routes: [
                 GoRoute(path: '/', builder: (_, __) => const ActivitiesPage()),

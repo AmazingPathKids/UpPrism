@@ -48,11 +48,17 @@ void main() async {
       ];
     }
   } catch (_) {
-    missingConfigKeys = const ['API_BASE_URL', 'SUPABASE_URL', 'SUPABASE_ANON_KEY'];
+    missingConfigKeys = const [
+      'API_BASE_URL',
+      'SUPABASE_URL',
+      'SUPABASE_ANON_KEY',
+    ];
   }
 
   if (missingConfigKeys.isNotEmpty) {
-    runApp(ConfigErrorApp(environment: environment, missingKeys: missingConfigKeys));
+    runApp(
+      ConfigErrorApp(environment: environment, missingKeys: missingConfigKeys),
+    );
     return;
   }
 
@@ -65,8 +71,13 @@ void main() async {
   // Initialize Supabase
   await SupabaseService.initialize();
 
-  // Refresh session token if user was previously logged in
-  await AuthService.refreshSessionIfNeeded();
+  // Refresh session token if user was previously logged in. Capped: with no
+  // connection the SDK retries for about 10s, and nothing is drawn until
+  // runApp. The refresh carries on in the background.
+  await AuthService.refreshSessionIfNeeded().timeout(
+    const Duration(seconds: 2),
+    onTimeout: () {},
+  );
 
   // Initialize Hive for local storage
   await Hive.initFlutter();
@@ -103,6 +114,16 @@ class UpPrismApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: buildTheme(scheme),
       routerConfig: router,
+      // The system tab bar, sheets and blur read light or dark from the
+      // platform brightness, so it follows the app's own setting.
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          platformBrightness: scheme.isDark
+              ? Brightness.dark
+              : Brightness.light,
+        ),
+        child: child!,
+      ),
       // Material, Cupertino and widgets strings, for both Flutter's own
       // widgets and the material_ui / cupertino_ui ones that
       // adaptive_platform_ui uses (its tab bar on iOS 18 and earlier is a

@@ -6,7 +6,7 @@ import '../theme/app_motion.dart';
 /// Page used for screens reached with `go` (auth, onboarding, check-in,
 /// session, completion, the tab shell). The new screen fades in while it
 /// settles from 97% scale; the screen it covers fades back a little.
-/// Pushed detail screens keep the platform slide so swipe-back still works.
+/// Pushed detail screens use [slidePage] so swipe-back works.
 CustomTransitionPage<void> fadeThroughPage(GoRouterState state, Widget child) {
   return CustomTransitionPage<void>(
     key: state.pageKey,
@@ -40,6 +40,20 @@ CustomTransitionPage<void> fadeThroughPage(GoRouterState state, Widget child) {
         ),
       );
     },
+  );
+}
+
+/// Page for pushed detail screens: the platform slide, with swipe-back on
+/// iOS. Use it instead of a route's `builder`: go_router looks for
+/// material_ui's MaterialApp, doesn't find ours, and gives builder routes a
+/// page with no transition and no swipe-back.
+MaterialPage<void> slidePage(GoRouterState state, Widget child) {
+  return MaterialPage<void>(
+    key: state.pageKey,
+    name: state.name,
+    arguments: state.extra,
+    restorationId: state.pageKey.value,
+    child: child,
   );
 }
 

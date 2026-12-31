@@ -16,7 +16,9 @@ class ApiClient {
 
   // Initialize — loads stored token securely
   static Future<void> initialize() async {
-    _token = await _storage.read(key: _tokenKey);
+    final stored = await _storage.read(key: _tokenKey);
+    // A session refresh may have set a newer one meanwhile.
+    _token ??= stored;
   }
 
   static Future<void> setToken(String token) async {
