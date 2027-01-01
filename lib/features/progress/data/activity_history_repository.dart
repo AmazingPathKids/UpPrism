@@ -51,6 +51,14 @@ abstract class ActivityHistoryRepository {
     HistoryEntry? after,
     int limit = 20,
   });
+
+  /// Everything finished from [from] up to but not including [to], newest
+  /// first.
+  Future<List<HistoryEntry>> between(
+    String childId,
+    DateTime from,
+    DateTime to,
+  );
 }
 
 class SupabaseActivityHistoryRepository implements ActivityHistoryRepository {
@@ -61,13 +69,43 @@ class SupabaseActivityHistoryRepository implements ActivityHistoryRepository {
     String childId, {
     HistoryEntry? after,
     int limit = 20,
-  }) async {
+  }) => _before(childId, after?.completedAt, after?.sessionId, limit);
+
+  @override
+  Future<List<HistoryEntry>> between(
+    String childId,
+    DateTime from,
+    DateTime to,
+  ) async {
+    const limit = 50; // the most activity_history returns
+    // The lowest id, so nothing at [to] itself counts.
+    DateTime before = to;
+    String id = '00000000-0000-0000-0000-000000000000';
+    final found = <HistoryEntry>[];
+    while (true) {
+      final page = await _before(childId, before, id, limit);
+      for (final e in page) {
+        if (e.completedAt.isBefore(from)) return found;
+        found.add(e);
+      }
+      if (page.length < limit) return found;
+      before = page.last.completedAt;
+      id = page.last.sessionId;
+    }
+  }
+
+  Future<List<HistoryEntry>> _before(
+    String childId,
+    DateTime? completedAt,
+    String? sessionId,
+    int limit,
+  ) async {
     final rows = await SupabaseService.client.rpc(
       'activity_history',
       params: {
         'p_child_id': childId,
-        'p_before_completed_at': after?.completedAt.toUtc().toIso8601String(),
-        'p_before_session_id': after?.sessionId,
+        'p_before_completed_at': completedAt?.toUtc().toIso8601String(),
+        'p_before_session_id': sessionId,
         'p_limit': limit,
       },
     );
@@ -81,3 +119,12 @@ class SupabaseActivityHistoryRepository implements ActivityHistoryRepository {
 final activityHistoryRepositoryProvider = Provider<ActivityHistoryRepository>(
   (_) => const SupabaseActivityHistoryRepository(),
 );
+
+/// Finished activities between two local midnights, for the practice
+/// calendar (FT-060).
+final practiceRangeProvider = FutureProvider.autoDispose
+    .family<List<HistoryEntry>, ({String childId, DateTime from, DateTime to})>(
+      (ref, key) => ref
+          .watch(activityHistoryRepositoryProvider)
+          .between(key.childId, key.from, key.to),
+    );

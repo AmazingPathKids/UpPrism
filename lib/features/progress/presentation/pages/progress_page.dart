@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,6 +21,7 @@ import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
 import '../../../../core/widgets/buttons/app_back_button.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
+import '../../../../core/widgets/cards/done_list.dart';
 import '../../../../core/widgets/feedback/guidance_note.dart';
 import '../../../../core/widgets/layout/status_bar_backing.dart';
 import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
@@ -39,6 +42,8 @@ import '../../data/practice_week_repository.dart';
 import '../../../../core/theme/app_icons.dart';
 
 part 'development_view.dart';
+part 'practice_calendar.dart';
+part 'practice_day_page.dart';
 part 'practice_week_view.dart';
 part 'progress_skeleton.dart';
 
@@ -95,6 +100,7 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
   Future<void> _reload(String childId) async {
     final gen = ++_generation;
     ref.invalidate(practiceWeekProvider(childId));
+    ref.invalidate(practiceRangeProvider);
     setState(() {
       _childId = childId;
       _loading = true;
@@ -180,9 +186,12 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
       ];
     } else if (_entries.isNotEmpty) {
       content = [
-        if (child != null) _PracticeWeekSection(childId: child.id),
+        if (child != null) _PracticeWeekSection(child: child),
         const _SectionTitle('Recent'),
-        _HistoryList(entries: _entries, onOpen: _open),
+        _HistoryList(
+          entries: _entries,
+          onOpen: (e) => _openEntry(context, e, child?.name),
+        ),
         if (_moreFailed)
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.space3),
@@ -266,23 +275,23 @@ class _ProgressPageState extends ConsumerState<ProgressPage> {
       ),
     );
   }
+}
 
-  void _open(HistoryEntry entry) {
-    final name = ref.read(childNotifierProvider)?.name;
-    showAppBottomSheet<void>(
-      context: context,
-      useRootNavigator: true,
-      builder: (sheet) => _EntryDetail(
-        entry: entry,
-        childName: name,
-        onSeeActivity: () {
-          Navigator.of(sheet).pop();
-          // The detail screen only opens a session if Start is tapped.
-          context.push(AppRoutes.activity(entry.activityId));
-        },
-      ),
-    );
-  }
+/// A finished activity's details, in a sheet.
+void _openEntry(BuildContext context, HistoryEntry entry, String? childName) {
+  showAppBottomSheet<void>(
+    context: context,
+    useRootNavigator: true,
+    builder: (sheet) => _EntryDetail(
+      entry: entry,
+      childName: childName,
+      onSeeActivity: () {
+        Navigator.of(sheet).pop();
+        // The detail screen only opens a session if Start is tapped.
+        context.push(AppRoutes.activity(entry.activityId));
+      },
+    ),
+  );
 }
 
 // ─── Labels ───────────────────────────────────────────────────────────────
@@ -486,141 +495,60 @@ class _Segmented extends ConsumerWidget {
 class _SectionTitle extends ConsumerWidget {
   final String title;
 
-  const _SectionTitle(this.title);
+  /// Cross-fades when the title changes.
+  final bool fade;
+
+  const _SectionTitle(this.title, {this.fade = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
+    final style = AppTypography.typeSection.copyWith(color: scheme.textPrimary);
     return Padding(
       padding: const EdgeInsets.only(left: 2, bottom: 12),
       child: Semantics(
         header: true,
-        child: Text(
-          title,
-          style: AppTypography.typeSection.copyWith(color: scheme.textPrimary),
-        ),
+        child: fade
+            ? _FadingText(title, style: style)
+            : Text(title, style: style),
       ),
     );
   }
 }
 
-class _HistoryList extends ConsumerWidget {
+class _HistoryList extends StatelessWidget {
   final List<HistoryEntry> entries;
   final ValueChanged<HistoryEntry> onOpen;
 
-  const _HistoryList({required this.entries, required this.onOpen});
+  /// The time instead of the day, for a list that is all one day.
+  final bool timeOnly;
 
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = ref.watch(activeColorSchemeProvider);
-    final now = DateTime.now();
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: _whiteCard(scheme),
-      child: Material(
-        type: MaterialType.transparency,
-        child: Column(
-          children: [
-            for (var i = 0; i < entries.length; i++) ...[
-              if (i > 0) Divider(height: 1, color: scheme.border),
-              _HistoryRow(
-                entry: entries[i],
-                now: now,
-                onTap: () => onOpen(entries[i]),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HistoryRow extends ConsumerWidget {
-  final HistoryEntry entry;
-  final DateTime now;
-  final VoidCallback onTap;
-
-  const _HistoryRow({
-    required this.entry,
-    required this.now,
-    required this.onTap,
+  const _HistoryList({
+    required this.entries,
+    required this.onOpen,
+    this.timeOnly = false,
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = ref.watch(activeColorSchemeProvider);
-    final color = scheme.textSecondary;
+  Widget build(BuildContext context) {
+    final now = DateTime.now();
+    return DoneList(rows: [for (final e in entries) _row(e, now)]);
+  }
+
+  DoneListRow _row(HistoryEntry entry, DateTime now) {
     final area = ResultsSections.nameOf(entry.domainCode);
-    final day = _day(entry.completedAt, now, short: true);
+    final time = DateFormat.jm().format(entry.completedAt.toLocal());
     final mins = _minutes(entry.duration);
-    // Large text: the date goes under the title, so neither gets squeezed.
-    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
-    final detail = AppTypography.typeCaption.copyWith(
-      color: scheme.textSecondary,
-    );
-    return Semantics(
-      button: true,
-      label: '${entry.title}, $area, ${_day(entry.completedAt, now)}, $mins',
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-          child: Row(
-            children: [
-              Icon(
-                domainIcon(entry.domainCode),
-                size: 22,
-                color: scheme.textSecondary,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      entry.title,
-                      style: AppTypography.typeLabel.copyWith(
-                        color: scheme.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    // One line: the answers are in the row's details.
-                    Text(
-                      area,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTypography.typeCaption.copyWith(
-                        color: color,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (stacked) ...[
-                      const SizedBox(height: 2),
-                      Text(day, style: detail),
-                      const SizedBox(height: 2),
-                      Text(mins, style: detail),
-                    ],
-                  ],
-                ),
-              ),
-              if (!stacked) ...[
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(day, style: detail),
-                    const SizedBox(height: 2),
-                    Text(mins, style: detail),
-                  ],
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+    return DoneListRow(
+      icon: domainIcon(entry.domainCode),
+      title: entry.title,
+      area: area,
+      when: timeOnly ? time : _day(entry.completedAt, now, short: true),
+      took: mins,
+      semanticLabel:
+          '${entry.title}, $area, done '
+          '${timeOnly ? time : _day(entry.completedAt, now)}, $mins',
+      onTap: () => onOpen(entry),
     );
   }
 }

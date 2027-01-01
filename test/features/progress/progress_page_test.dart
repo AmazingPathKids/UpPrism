@@ -56,6 +56,23 @@ class _History implements ActivityHistoryRepository {
         : all.indexWhere((e) => e.sessionId == after.sessionId) + 1;
     return all.skip(start).take(limit).toList();
   }
+
+  bool rangeFails = false;
+  int ranges = 0;
+
+  @override
+  Future<List<HistoryEntry>> between(
+    String childId,
+    DateTime from,
+    DateTime to,
+  ) async {
+    ranges++;
+    if (rangeFails) throw Exception('offline');
+    return [
+      for (final e in all)
+        if (!e.completedAt.isBefore(from) && e.completedAt.isBefore(to)) e,
+    ];
+  }
 }
 
 final _vertical = find
@@ -152,6 +169,50 @@ class _NoDashboard implements DashboardRepository {
       Completer<DashboardHome>().future;
 }
 
+/// One pick left to do on every day (the other is done).
+class _Days implements DashboardRepository {
+  final asked = <DateTime?>[];
+  bool fails = false;
+  bool empty = false;
+
+  @override
+  Future<DashboardHome> home(String childId, {DateTime? day}) async {
+    asked.add(day);
+    if (fails) throw Exception('offline');
+    return DashboardHome(
+      childId: childId,
+      childName: 'Maya',
+      childGender: 'girl',
+      ageMonths: 24,
+      focusAreas: const [],
+      day: day ?? _now,
+      planned: !empty,
+      today: [
+        if (!empty) ...[
+          for (final (slot, done) in [(1, false), (2, true)])
+            DashboardActivity(
+              recommendationId: 'r-$slot',
+              activityId: 'p-$slot',
+              activityKey: 'k-$slot',
+              title: 'Pick $slot',
+              domainCode: 'sensory',
+              reasonCode: 'focus',
+              slot: slot,
+              durationMinutes: 5,
+              difficulty: 'easy',
+              done: done,
+            ),
+        ],
+      ],
+      doneToday: 1,
+      week: const [],
+      recent: const [],
+      completedThisWeek: 0,
+      completedTotal: 0,
+    );
+  }
+}
+
 const _summary = AiSummary(
   summary: 'Your check-in points to communication as the place to start.',
   strengths: [],
@@ -176,6 +237,8 @@ void main() {
     WidgetTester tester, {
     double textScale = 1,
     AiSummary? summary,
+    DashboardRepository? dashboard,
+    DateTime? added,
   }) async {
     tester.view.physicalSize = const Size(1179, 2556);
     tester.view.devicePixelRatio = 3;
@@ -183,7 +246,9 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         activityHistoryRepositoryProvider.overrideWithValue(repo),
-        dashboardRepositoryProvider.overrideWithValue(_NoDashboard()),
+        dashboardRepositoryProvider.overrideWithValue(
+          dashboard ?? _NoDashboard(),
+        ),
         assessmentHistoryRepositoryProvider.overrideWithValue(questionnaires),
         practiceWeekRepositoryProvider.overrideWithValue(week),
         aiSummaryProvider.overrideWith((ref, _) async => summary),
@@ -200,7 +265,7 @@ void main() {
             dateOfBirth: DateTime(_now.year - 2, _now.month, 1),
             gender: 'girl',
             ageGroup: '2-3',
-            createdAt: DateTime(2026, 12, 1),
+            createdAt: added ?? DateTime(2026, 12, 1),
             updatedAt: DateTime(2026, 12, 1),
           ),
         );
@@ -223,6 +288,12 @@ void main() {
                 GoRoute(
                   path: '/progress',
                   builder: (_, __) => const ProgressPage(),
+                ),
+                GoRoute(
+                  path: '/practice/:day',
+                  builder: (_, s) => PracticeDayPage(
+                    day: DateTime.parse(s.pathParameters['day']!),
+                  ),
                 ),
                 GoRoute(
                   path: '/activity/:id',
@@ -330,6 +401,9 @@ void main() {
   ) async {
     repo.all = [_entry(1, difficulty: 'too_difficult')];
     await open(tester);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Activity 1'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Activity 1'));
     await tester.pumpAndSettle();
     expect(
@@ -505,12 +579,12 @@ void main() {
     await open(tester);
     await tester.pumpAndSettle();
     expect(find.text('This week'), findsOneWidget);
-    expect(find.text('2 activities'), findsOneWidget);
-    expect(find.text('17 min together'), findsOneWidget);
+    expect(find.text('1 activity'), findsOneWidget);
+    expect(find.text('8 min together'), findsOneWidget);
     expect(find.text('Mo'), findsOneWidget);
     expect(find.text('Su'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Not yet'), 200);
-    expect(find.text('By focus area'), findsOneWidget);
+    expect(find.text('Focus areas this week'), findsOneWidget);
     expect(find.text('1 this week'), findsOneWidget);
     expect(find.text('Cognitive'), findsWidgets);
     expect(
@@ -529,14 +603,19 @@ void main() {
   ) async {
     repo.all = [_entry(0)];
     week.fails = true;
+    repo.rangeFails = true;
     await open(tester);
     await tester.pumpAndSettle();
     expect(find.text('Recent'), findsOneWidget);
     expect(find.text("Couldn't load this week. Try again"), findsOneWidget);
     week.fails = false;
+    repo.rangeFails = false;
     await tester.tap(find.text("Couldn't load this week. Try again"));
     await tester.pumpAndSettle();
-    expect(find.text('2 activities'), findsOneWidget);
+    expect(find.text('1 activity'), findsOneWidget);
+    await tester.tap(find.text("Couldn't load your focus areas. Try again"));
+    await tester.pumpAndSettle();
+    expect(find.text('Focus areas this week'), findsOneWidget);
   });
 
   testWidgets('Take the questionnaire again explains first, then starts', (
@@ -582,12 +661,230 @@ void main() {
     final go = find.text('Continue the questionnaire');
     await tester.dragUntilVisible(go, _vertical, const Offset(0, -300));
     await tester.pumpAndSettle();
-    debugPrint(
-      'DBG ${tester.getCenter(go)} ${tester.state<ScrollableState>(_vertical).position.pixels} ${tester.state<ScrollableState>(_vertical).position.maxScrollExtent}',
-    );
     expect(find.text('Your answers so far are kept.'), findsOneWidget);
     await tester.tap(go);
     await tester.pumpAndSettle();
     expect(find.text('Questionnaire'), findsOneWidget);
+  });
+
+  group('calendar (FT-060)', () {
+    final today = DateTime(_now.year, _now.month, _now.day);
+    final lastMonth = DateTime(_now.year, _now.month - 1);
+    final lastDay = DateTime(lastMonth.year, lastMonth.month, 10, 9, 30);
+    String monthName(DateTime d) => DateFormat('MMMM y').format(d);
+    Finder day(DateTime d, [String extra = '']) =>
+        find.bySemanticsLabel('${DateFormat('EEEE d MMMM').format(d)}$extra');
+    bool on(WidgetTester tester, String tip) =>
+        tester
+            .widget<IconButton>(
+              find.ancestor(
+                of: find.byTooltip(tip),
+                matching: find.byType(IconButton),
+              ),
+            )
+            .onPressed !=
+        null;
+
+    Future<_Days> start(
+      WidgetTester tester, {
+      double textScale = 1,
+      _Days? days,
+      bool expand = false,
+    }) async {
+      final d = days ?? _Days();
+      repo.all = [
+        _entry(1, completedAt: today.add(const Duration(minutes: 1))),
+        _entry(2, completedAt: lastDay),
+        _entry(3, completedAt: lastDay),
+      ];
+      await open(tester, textScale: textScale, dashboard: d, added: lastMonth);
+      await tester.pumpAndSettle();
+      if (expand) {
+        final toggle = find.text(monthName(_now));
+        await tester.ensureVisible(toggle);
+        await tester.pumpAndSettle();
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+      }
+      return d;
+    }
+
+    Future<void> tapOn(WidgetTester tester, Finder f) async {
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('closed it is this week, and the month opens and closes', (
+      tester,
+    ) async {
+      await start(tester);
+      final wednesday = today.subtract(Duration(days: today.weekday - 3));
+      final elsewhere = DateTime(
+        wednesday.year,
+        wednesday.month,
+        wednesday.day + (wednesday.day > 15 ? -14 : 14),
+      );
+      Finder date(DateTime d) => day(d);
+      expect(find.text('This week'), findsOneWidget);
+      expect(day(today, ', today, 1 done'), findsOneWidget);
+      expect(date(elsewhere), findsNothing);
+
+      await tapOn(tester, find.text(monthName(_now)));
+      expect(find.text('This month'), findsOneWidget);
+      expect(day(today, ', today, 1 done'), findsOneWidget);
+      expect(find.text('1 activity'), findsOneWidget);
+      final last = DateTime(_now.year, _now.month + 1, 0);
+      expect(day(last, last == today ? ', today, 1 done' : ''), findsOneWidget);
+
+      await tapOn(tester, find.text(monthName(_now)));
+      expect(find.text('This week'), findsOneWidget);
+    });
+
+    testWidgets('opens and closes smoothly without loading again', (
+      tester,
+    ) async {
+      await start(tester);
+      final toggle = find.text(monthName(_now));
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      final loads = repo.ranges;
+      // What follows the card moves down or up as the card changes.
+      double below() => tester
+          .getTopLeft(find.text('Focus areas this week', skipOffstage: false))
+          .dy;
+      Future<List<double>> frames() async {
+        await tester.tap(toggle);
+        await tester.pump();
+        final y = <double>[below()];
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+          y.add(below());
+        }
+        await tester.pumpAndSettle();
+        return y;
+      }
+
+      for (final sign in [1, -1]) {
+        final y = await frames();
+        final total = (y.last - y.first) * sign;
+        expect(total, greaterThan(50));
+        for (var i = 1; i < y.length; i++) {
+          final step = (y[i] - y[i - 1]) * sign;
+          expect(step, greaterThanOrEqualTo(-0.01));
+          expect(step, lessThan(total * 0.45));
+        }
+      }
+      expect(repo.ranges, loads);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('the arrows move by week when closed', (tester) async {
+      await start(tester);
+      expect(on(tester, 'Next week'), isFalse);
+      await tapOn(tester, find.byTooltip('Previous week'));
+      expect(find.text('Past week'), findsOneWidget);
+      await tapOn(tester, find.byTooltip('Next week'));
+      expect(find.text('This week'), findsOneWidget);
+    });
+
+    testWidgets('months stop at this one and the one the child was added', (
+      tester,
+    ) async {
+      await start(tester, expand: true);
+      expect(on(tester, 'Next month'), isFalse);
+      // Swiping works as the arrows do.
+      await tester.fling(find.text('1 activity'), const Offset(200, 0), 1000);
+      await tester.pumpAndSettle();
+      expect(find.text('Past month'), findsOneWidget);
+      expect(find.text(monthName(lastMonth)), findsOneWidget);
+      expect(find.text('2 activities'), findsOneWidget);
+      expect(find.text('17 min together'), findsOneWidget);
+      expect(on(tester, 'Previous month'), isFalse);
+      expect(on(tester, 'Next month'), isTrue);
+    });
+
+    testWidgets('a past day shows totals, completed and not done', (
+      tester,
+    ) async {
+      final days = await start(tester, expand: true);
+      await tapOn(tester, find.byTooltip('Previous month'));
+      await tapOn(tester, day(lastDay, ', 2 done'));
+      expect(find.byType(PracticeDayPage), findsOneWidget);
+      expect(DateUtils.isSameDay(days.asked.last, lastDay), isTrue);
+      expect(find.text('2'), findsOneWidget);
+      expect(find.text('activities done'), findsOneWidget);
+      expect(find.text('17 min'), findsOneWidget);
+      expect(find.text('Completed'), findsOneWidget);
+      expect(find.text('Activity 2'), findsOneWidget);
+      expect(find.text('Activity 3'), findsOneWidget);
+      expect(find.text('Not done'), findsOneWidget);
+      expect(find.text('Pick 2'), findsNothing);
+      await tapOn(tester, find.text('Pick 1'));
+      // An old pick isn't linked: doing it now counts for today.
+      expect(find.text('Activity p-1 no-query'), findsOneWidget);
+    });
+
+    testWidgets("today's picks open linked to the plan", (tester) async {
+      await start(tester);
+      await tapOn(tester, day(today, ', today, 1 done'));
+      expect(find.text('activity done'), findsOneWidget);
+      expect(find.text('Not done yet'), findsOneWidget);
+      await tapOn(tester, find.text('Pick 1'));
+      expect(find.text('Activity p-1 from=pick&rec=r-1'), findsOneWidget);
+    });
+
+    testWidgets('a day with nothing says so', (tester) async {
+      await start(tester, expand: true, days: _Days()..empty = true);
+      await tapOn(tester, find.byTooltip('Previous month'));
+      await tapOn(tester, day(DateTime(lastMonth.year, lastMonth.month, 11)));
+      expect(find.text('0'), findsOneWidget);
+      expect(find.text('Nothing completed this day.'), findsOneWidget);
+      expect(find.text('Not done'), findsNothing);
+    });
+
+    testWidgets('a future day cannot be opened', (tester) async {
+      await start(tester, expand: true);
+      final tomorrow = DateTime(today.year, today.month, today.day + 1);
+      // On a month's last Sunday tomorrow isn't on show.
+      if (day(tomorrow).evaluate().isEmpty) return;
+      await tapOn(tester, day(tomorrow));
+      expect(find.byType(PracticeDayPage), findsNothing);
+    });
+
+    testWidgets('a day that fails to load can be tried again', (tester) async {
+      await start(tester);
+      repo.rangeFails = true;
+      await tapOn(tester, day(today, ', today, 1 done'));
+      expect(find.text("Couldn't load this day"), findsOneWidget);
+      repo.rangeFails = false;
+      await tapOn(tester, find.text('Try again'));
+      expect(find.text('Activity 1'), findsOneWidget);
+    });
+
+    testWidgets('failed picks keep what was completed', (tester) async {
+      await start(tester, days: _Days()..fails = true);
+      await tapOn(tester, day(today, ', today, 1 done'));
+      expect(find.text('Activity 1'), findsOneWidget);
+      expect(
+        find.text("Couldn't load what wasn't done. Try again"),
+        findsOneWidget,
+      );
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('accessible at ${scale}x', (tester) async {
+        mockDeviceStorage();
+        await start(tester, textScale: scale);
+        await expectAccessible(tester);
+        await tapOn(tester, find.text(monthName(_now)));
+        expect(tester.takeException(), isNull);
+        await expectAccessible(tester);
+        await tapOn(tester, day(today, ', today, 1 done'));
+        expect(tester.takeException(), isNull);
+        await expectAccessible(tester);
+      });
+    }
   });
 }

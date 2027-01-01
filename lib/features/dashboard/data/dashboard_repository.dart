@@ -109,6 +109,9 @@ class DashboardHome {
   final List<DashboardActivity> today;
   final int doneToday;
 
+  /// Finished on [day] but not one of its picks.
+  final List<DashboardCompletion> alsoDone;
+
   /// Monday to Sunday: the day and how many activities were completed.
   final List<(DateTime, int)> week;
   final List<DashboardCompletion> recent;
@@ -125,6 +128,7 @@ class DashboardHome {
     required this.planned,
     required this.today,
     required this.doneToday,
+    this.alsoDone = const [],
     required this.week,
     required this.recent,
     required this.completedThisWeek,
@@ -157,6 +161,10 @@ class DashboardHome {
           DashboardActivity.fromJson(a),
       ]..sort((a, b) => a.slot.compareTo(b.slot)),
       doneToday: (today['done'] as num?)?.toInt() ?? 0,
+      alsoDone: [
+        for (final r in list(today['also_done']))
+          DashboardCompletion.fromJson(r),
+      ],
       week: [
         for (final w in list(j['week']))
           (
@@ -217,3 +225,16 @@ final dashboardHomeProvider = FutureProvider.autoDispose
       await ref.read(activityRepositoryProvider).todaysPlan(childId);
       return repo.home(childId);
     });
+
+/// A past day, opened from the week strip (FT-060). Only reads: a day that
+/// had no plan stays that way.
+final dashboardDayProvider = FutureProvider.autoDispose
+    .family<DashboardHome, ({String childId, DateTime day})>(
+      (ref, key) => ref
+          .watch(dashboardRepositoryProvider)
+          // Noon, so the offset is that day's even when the clocks change.
+          .home(
+            key.childId,
+            day: DateTime(key.day.year, key.day.month, key.day.day, 12),
+          ),
+    );

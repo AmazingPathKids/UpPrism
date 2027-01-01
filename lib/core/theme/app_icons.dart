@@ -15,6 +15,7 @@ abstract final class AppIcons {
   static const bug = IconData(0xe5f4, fontFamily: 'PhosphorBold');
   static const calendarBlank = IconData(0xe10a, fontFamily: 'PhosphorBold');
   static const caretDown = IconData(0xe136, fontFamily: 'PhosphorBold');
+  static const caretLeft = IconData(0xe138, fontFamily: 'PhosphorBold');
   static const caretRight = IconData(0xe13a, fontFamily: 'PhosphorBold');
   static const chartBarFill = IconData(0xe150, fontFamily: 'PhosphorFill');
   static const chartBar = IconData(0xe150, fontFamily: 'PhosphorBold');
