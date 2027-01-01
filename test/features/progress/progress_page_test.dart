@@ -22,17 +22,21 @@ import '../../helpers/a11y.dart';
 
 final _now = DateTime.now();
 
-HistoryEntry _entry(int i, {String? difficulty, String? engagement}) =>
-    HistoryEntry(
-      sessionId: 's-$i',
-      activityId: 'a-$i',
-      title: 'Activity $i',
-      domainCode: i.isEven ? 'communication' : 'cognitive',
-      completedAt: _now.subtract(Duration(days: i)),
-      duration: Duration(minutes: 8, seconds: i),
-      difficulty: difficulty,
-      engagement: engagement,
-    );
+HistoryEntry _entry(
+  int i, {
+  String? difficulty,
+  String? engagement,
+  DateTime? completedAt,
+}) => HistoryEntry(
+  sessionId: 's-$i',
+  activityId: 'a-$i',
+  title: 'Activity $i',
+  domainCode: i.isEven ? 'communication' : 'cognitive',
+  completedAt: completedAt ?? _now.subtract(Duration(days: i)),
+  duration: Duration(minutes: 8, seconds: i),
+  difficulty: difficulty,
+  engagement: engagement,
+);
 
 class _History implements ActivityHistoryRepository {
   List<HistoryEntry> all = [];
@@ -366,6 +370,17 @@ void main() {
     await tester.pump();
     expect(find.text('Activity 1'), findsOneWidget);
   });
+
+  // Last year's dates carry the year, the longest form a row shows.
+  for (final scale in [1.0, 1.3, 2.0]) {
+    testWidgets("last year's date fits at ${scale}x text", (tester) async {
+      final last = _now.year - 1;
+      repo.all = [_entry(1, completedAt: DateTime(last, 12, 30, 12))];
+      await open(tester, textScale: scale);
+      expect(find.text('30 Dec $last'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('large text lays out without overflow', (tester) async {
     repo.all = [

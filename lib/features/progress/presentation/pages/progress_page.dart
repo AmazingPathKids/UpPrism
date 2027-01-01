@@ -554,6 +554,11 @@ class _HistoryRow extends ConsumerWidget {
     final area = ResultsSections.nameOf(entry.domainCode);
     final day = _day(entry.completedAt, now, short: true);
     final mins = _minutes(entry.duration);
+    // Large text: the date goes under the title, so neither gets squeezed.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final detail = AppTypography.typeCaption.copyWith(
+      color: scheme.textSecondary,
+    );
     return Semantics(
       button: true,
       label: '${entry.title}, $area, ${_day(entry.completedAt, now)}, $mins',
@@ -592,28 +597,26 @@ class _HistoryRow extends ConsumerWidget {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
+                    if (stacked) ...[
+                      const SizedBox(height: 2),
+                      Text(day, style: detail),
+                      const SizedBox(height: 2),
+                      Text(mins, style: detail),
+                    ],
                   ],
                 ),
               ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    day,
-                    style: AppTypography.typeCaption.copyWith(
-                      color: scheme.textSecondary,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    mins,
-                    style: AppTypography.typeCaption.copyWith(
-                      color: scheme.textSecondary,
-                    ),
-                  ),
-                ],
-              ),
+              if (!stacked) ...[
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(day, style: detail),
+                    const SizedBox(height: 2),
+                    Text(mins, style: detail),
+                  ],
+                ),
+              ],
             ],
           ),
         ),
