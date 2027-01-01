@@ -12,10 +12,10 @@ import 'package:upprism/core/monitoring/monitoring_init.dart';
 void main() {
   // configureSentryOptions/configurePostHogConfig read AppConfig.sentryDsn
   // etc., which read dotenv.env — never loaded in a headless test
-  // otherwise (dotenv throws NotInitializedError). testLoad() is
+  // otherwise (dotenv throws NotInitializedError). loadFromString() is
   // flutter_dotenv's own supported seam for exactly this.
   setUp(() {
-    dotenv.testLoad(fileInput: 'SENTRY_DSN=\nPOSTHOG_KEY=\nPOSTHOG_HOST=https://us.i.posthog.com');
+    dotenv.loadFromString(envString: 'SENTRY_DSN=\nPOSTHOG_KEY=\nPOSTHOG_HOST=https://us.i.posthog.com');
   });
 
   group('Sentry options', () {
