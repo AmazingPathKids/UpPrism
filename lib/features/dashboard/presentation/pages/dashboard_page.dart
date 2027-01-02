@@ -22,7 +22,7 @@ import '../../../assessment/domain/results_sections.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../../core/widgets/cards/done_list.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
-import '../../../../core/widgets/cards/soft_glass.dart';
+import '../../../../core/widgets/cards/liquid_glass_card.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../data/dashboard_repository.dart';
@@ -378,8 +378,8 @@ class _FocusAreas extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    return SoftGlass(
-      borderRadius: BorderRadius.circular(AppRadius.xl),
+    return LiquidGlassCard(
+      radius: AppRadius.xl,
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -403,7 +403,8 @@ class _FocusTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
-    final color = scheme.textSecondary;
+    // Full ink: the muted tone is too faint over the glass.
+    final color = scheme.textPrimary;
     final name = ResultsSections.nameOf(focus.domainCode);
     final level = focus.displayLevel;
     return Semantics(
@@ -448,6 +449,7 @@ class _LevelDots extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = ref.watch(activeColorSchemeProvider);
+    final color = scheme.isDark ? scheme.textPrimary : scheme.primaryStrong;
     final filled = switch (level) {
       'Consistent' => 3,
       'Building' => 2,
@@ -468,18 +470,15 @@ class _LevelDots extends ConsumerWidget {
                 margin: const EdgeInsets.only(right: 2),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: i < filled ? scheme.primary : null,
+                  color: i < filled ? color : null,
                   border: i < filled
                       ? null
-                      : Border.all(color: scheme.primary, width: 1),
+                      : Border.all(color: color, width: 1),
                 ),
               ),
           ],
         ),
-        Text(
-          level,
-          style: AppTypography.typeMicro.copyWith(color: scheme.primary),
-        ),
+        Text(level, style: AppTypography.typeMicro.copyWith(color: color)),
       ],
     );
   }
