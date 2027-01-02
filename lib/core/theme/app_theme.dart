@@ -5,6 +5,12 @@ import 'app_colors.dart';
 import 'app_radius.dart';
 import 'app_typography.dart';
 
+/// Status bar style for every screen. Without a colour of its own, Android 14
+/// and earlier show Flutter's default grey tint behind the clock.
+SystemUiOverlayStyle systemBarStyle(AppColorScheme scheme) =>
+    (scheme.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+        .copyWith(statusBarColor: Colors.transparent);
+
 /// Builds a [ThemeData] from a resolved [AppColorScheme].
 ///
 /// Glass cards manage their own backgrounds — card theme is transparent.
@@ -74,9 +80,7 @@ ThemeData buildTheme(AppColorScheme scheme) {
       shadowColor:      Colors.transparent,
       centerTitle:      true,
       titleTextStyle: AppTypography.title.copyWith(color: scheme.textPrimary),
-      systemOverlayStyle: scheme.isDark
-          ? SystemUiOverlayStyle.light
-          : SystemUiOverlayStyle.dark,
+      systemOverlayStyle: systemBarStyle(scheme),
     ),
 
     // No default dividers

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:material_ui/material_ui.dart' as ui_kit;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -122,7 +123,11 @@ class UpPrismApp extends ConsumerWidget {
               ? Brightness.dark
               : Brightness.light,
         ),
-        child: child!,
+        // Most screens have no AppBar to set the status bar.
+        child: AnnotatedRegion<SystemUiOverlayStyle>(
+          value: systemBarStyle(scheme),
+          child: child!,
+        ),
       ),
       // Material, Cupertino and widgets strings, for both Flutter's own
       // widgets and the material_ui / cupertino_ui ones that
