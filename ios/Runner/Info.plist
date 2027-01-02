@@ -59,6 +59,10 @@
 		<string>_dartVmService._tcp</string>
 		<string>_flutterDevTools._tcp</string>
 	</array>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>UpPrism adds your daily practice time to your calendar, and updates or removes it when you change it.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>UpPrism adds your daily practice time to your calendar, and updates or removes it when you change it.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>This app needs access to camera to capture photos for activities.</string>
 	<key>NSLocalNetworkUsageDescription</key>
