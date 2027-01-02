@@ -22,12 +22,17 @@ class AppBackButton extends ConsumerWidget {
   /// Next button; the tap area never drops below 44pt.
   final double size;
 
+  /// Set while a blurred layer covers the page. iOS blurs the system glass
+  /// button apart from the page, as a grey square, so a drawn one stands in.
+  final bool underBlur;
+
   const AppBackButton({
     super.key,
     required this.onPressed,
     this.icon = AppIcons.arrowLeft,
     this.semanticLabel = 'Back',
     this.size = 40,
+    this.underBlur = false,
   });
 
   static const double _minTap = 44;
@@ -44,6 +49,8 @@ class AppBackButton extends ConsumerWidget {
         scheme.primary,
         scheme.textPrimary,
         scheme.disabledText,
+        scheme.surface,
+        scheme.hairline,
         disabled,
       );
     }
@@ -86,6 +93,8 @@ class AppBackButton extends ConsumerWidget {
     Color tint,
     Color ink,
     Color off,
+    Color surface,
+    Color hairline,
     bool disabled,
   ) {
     final back = icon == AppIcons.arrowLeft;
@@ -117,6 +126,20 @@ class AppBackButton extends ConsumerWidget {
                 ),
             ],
           ),
+        ),
+      );
+    }
+    if (ios && underBlur) {
+      return ExcludeSemantics(
+        child: Container(
+          width: _minTap,
+          height: _minTap,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: surface,
+            border: Border.all(color: hairline),
+          ),
+          child: Icon(icon, size: 20, color: disabled ? off : ink),
         ),
       );
     }

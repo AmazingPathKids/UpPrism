@@ -17,13 +17,14 @@ enum CommunicationAlertChoice { proceed, takeBreak }
 /// shown before domain 8 to explain that a Not yet leads to a simpler
 /// step. Centred card over a dimmed, lightly blurred background; the blur
 /// drops to a plain dim when the device asks for less motion or more
-/// contrast. Null when dismissed some other way.
+/// contrast. Null when dismissed some other way. [onClosed] runs once it has
+/// fully faded out.
 Future<CommunicationAlertChoice?> showCommunicationAlert(
   BuildContext context, {
   required String childName,
+  VoidCallback? onClosed,
 }) {
-  return showGeneralDialog<CommunicationAlertChoice>(
-    context: context,
+  final route = RawDialogRoute<CommunicationAlertChoice>(
     barrierDismissible: false,
     barrierColor: Colors.transparent,
     pageBuilder: (context, _, _) {
@@ -55,6 +56,8 @@ Future<CommunicationAlertChoice?> showCommunicationAlert(
       );
     },
   );
+  if (onClosed != null) route.completed.whenComplete(onClosed);
+  return Navigator.of(context, rootNavigator: true).push(route);
 }
 
 class CommunicationAlert extends ConsumerWidget {

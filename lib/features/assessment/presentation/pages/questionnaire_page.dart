@@ -85,6 +85,9 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
   /// Taking a break: the question is covered until Resume.
   bool _paused = false;
 
+  /// The Communication popup is over the page.
+  bool _covered = false;
+
   @override
   void initState() {
     super.initState();
@@ -284,15 +287,16 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
     }
     if (!_reviewing && flow.nextEntersCommunication) {
       final name = ref.read(childNotifierProvider)?.name.trim();
+      setState(() => _covered = true);
       final choice = await showCommunicationAlert(
         context,
         childName: name == null || name.isEmpty ? 'your child' : name,
+        onClosed: () {
+          if (mounted) setState(() => _covered = false);
+        },
       );
       if (!mounted) return;
-      if (choice == CommunicationAlertChoice.takeBreak) {
-        await _close();
-        return;
-      }
+      if (choice == CommunicationAlertChoice.takeBreak) return _pause();
       if (choice != CommunicationAlertChoice.proceed) return;
     }
     setState(flow.next);
@@ -581,6 +585,7 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
                   gender: ChildGender.fromValue(child?.gender),
                   finishing: _finishing,
                   reviewing: _reviewing,
+                  covered: _covered,
                   onClose: _reviewing && flow.isComplete
                       ? _backToSummary
                       : _pause,
@@ -644,6 +649,7 @@ class _QuestionScreen extends ConsumerWidget {
   final ChildGender? gender;
   final bool finishing;
   final bool reviewing;
+  final bool covered;
   final VoidCallback onClose;
   final ValueChanged<int> onAnswer;
   final VoidCallback onBack;
@@ -660,6 +666,7 @@ class _QuestionScreen extends ConsumerWidget {
     required this.gender,
     required this.finishing,
     this.reviewing = false,
+    this.covered = false,
     required this.onClose,
     required this.onAnswer,
     required this.onBack,
@@ -720,6 +727,7 @@ class _QuestionScreen extends ConsumerWidget {
                   child: AppBackButton(
                     onPressed: finishing ? null : onClose,
                     icon: AppIcons.x,
+                    underBlur: covered,
                     semanticLabel: reviewing && flow.isComplete
                         ? 'Back to summary'
                         : 'Take a break, your answers are kept',

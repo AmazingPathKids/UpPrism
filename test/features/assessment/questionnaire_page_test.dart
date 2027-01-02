@@ -19,6 +19,7 @@ import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 import 'package:upprism/core/theme/app_icons.dart';
 import 'package:upprism/core/widgets/brand/brand_lockup.dart';
+import 'package:upprism/core/widgets/buttons/app_back_button.dart';
 
 import '../auth/fake_auth_gateway.dart';
 import '../../helpers/a11y.dart';
@@ -473,12 +474,35 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('find where Maya is'), findsOneWidget);
+    // The system glass button steps aside while the page is blurred.
+    AppBackButton x() => tester.widget<AppBackButton>(
+      find.ancestor(
+        of: find.byIcon(AppIcons.x),
+        matching: find.byType(AppBackButton),
+      ),
+    );
+    expect(x().underBlur, isTrue);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
+    expect(x().underBlur, isFalse);
 
     expect(find.text('Communication works a little differently'), findsNothing);
     expect(find.text('Does Maya phrases?'), findsOneWidget);
     expect(find.text("You haven't heard this yet"), findsOneWidget);
+  });
+
+  testWidgets('Take a break before Communication opens the break screen', (
+    tester,
+  ) async {
+    await open(tester, rows: chain);
+    await tester.tap(find.text('Consistently'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next domain'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Take a break'));
+    await tester.pumpAndSettle();
+    expect(find.text('Taking a break'), findsOneWidget);
+    expect(find.text('Sign in screen'), findsNothing);
   });
 
   testWidgets('a simpler step keeps the earlier answer locked below', (
