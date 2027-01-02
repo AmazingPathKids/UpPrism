@@ -702,7 +702,8 @@ class _QuestionScreen extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Header: Close, domain, 8 segments, question count, time left.
+        // Header: X, domain, save status, 8 segments, question count,
+        // time left.
         Padding(
           padding: const EdgeInsets.fromLTRB(
             AppSpacing.space4,
@@ -755,8 +756,18 @@ class _QuestionScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              // Keeps the title centred.
-              const SizedBox(width: _headerSide),
+              // As wide as the X's side, so the title stays centred.
+              SizedBox(
+                width: _headerSide,
+                child: Padding(
+                  // Lines up with the time left below.
+                  padding: const EdgeInsets.only(right: AppSpacing.space1),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: _SaveLabel(state: saveState, onRetry: onRetrySave),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -777,23 +788,16 @@ class _QuestionScreen extends ConsumerWidget {
                 spacing: AppSpacing.space3,
                 children: [
                   progressLine,
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _SaveLabel(state: saveState, onRetry: onRetrySave),
-                      if ((saveState == _SaveState.saved ||
-                              saveState == _SaveState.failed) &&
-                          minutes > 0)
-                        const SizedBox(width: AppSpacing.space2),
-                      if (minutes > 0)
-                        Text(
-                          minutes == 1
-                              ? 'About 1 minute left'
-                              : 'About $minutes minutes left',
-                          style: caption,
-                        ),
-                    ],
-                  ),
+                  if (saveState == _SaveState.failed && !ref.isOnline)
+                    // The corner only has room for "Offline".
+                    Text('Answers kept on this phone', style: caption)
+                  else if (minutes > 0)
+                    Text(
+                      minutes == 1
+                          ? 'About 1 minute left'
+                          : 'About $minutes minutes left',
+                      style: caption,
+                    ),
                 ],
               ),
             ],
@@ -1243,7 +1247,7 @@ String _fill(String text, String? name, ChildGender? gender) =>
 
 enum _SaveState { none, saving, saved, failed }
 
-/// Header status (Frontend Spec v3): "Saved" only once the server has
+/// Top right of the header (Frontend Spec v3): "Saved" only once the server has
 /// confirmed every answer, "Not saved" with a retry when it couldn't.
 /// Nothing while an answer is on its way, so it never claims too early.
 class _SaveLabel extends ConsumerWidget {
@@ -1290,10 +1294,13 @@ class _SaveLabel extends ConsumerWidget {
             onTap: onRetry,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
-              child: Center(
+              child: Align(
+                alignment: Alignment.centerRight,
+                widthFactor: 1,
+                heightFactor: 1,
                 child: label(
                   AppIcons.cloudSlash,
-                  'Offline, kept on this phone',
+                  'Offline',
                   scheme.textSecondary,
                 ),
               ),
@@ -1311,7 +1318,10 @@ class _SaveLabel extends ConsumerWidget {
             onTap: onRetry,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
-              child: Center(
+              child: Align(
+                alignment: Alignment.centerRight,
+                widthFactor: 1,
+                heightFactor: 1,
                 child: label(
                   AppIcons.cloudSlash,
                   'Retry',

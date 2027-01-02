@@ -378,6 +378,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Saved'), findsOneWidget);
     expect(assessments.saved.map((s) => '$s'), ['id-fm1=1']);
+    // In the top right corner, level with the X.
+    expect(
+      tester.getCenter(find.text('Saved')).dy,
+      moreOrLessEquals(
+        tester.getCenter(find.byIcon(AppIcons.x)).dy,
+        epsilon: 2,
+      ),
+    );
   });
   testWidgets('offline keeps answers on the phone and sends on reconnect', (
     tester,
@@ -390,7 +398,8 @@ void main() {
 
     await tester.tap(find.text('Sometimes'));
     await tester.pumpAndSettle();
-    expect(find.text('Offline, kept on this phone'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
+    expect(find.text('Answers kept on this phone'), findsOneWidget);
     expect(find.text('Saved'), findsNothing);
     expect(assessments.saved, isEmpty);
 
@@ -399,6 +408,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Saved'), findsOneWidget);
     expect(assessments.saved.map((s) => '$s'), ['id-fm1=1']);
+    // In the top right corner, level with the X.
+    expect(
+      tester.getCenter(find.text('Saved')).dy,
+      moreOrLessEquals(
+        tester.getCenter(find.byIcon(AppIcons.x)).dy,
+        epsilon: 2,
+      ),
+    );
   });
 
   test('sign-out cleanup drops every draft and nothing else', () async {
