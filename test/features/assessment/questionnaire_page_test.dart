@@ -18,6 +18,7 @@ import 'package:upprism/features/auth/data/auth_gateway.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 import 'package:upprism/core/theme/app_icons.dart';
+import 'package:upprism/core/widgets/brand/brand_lockup.dart';
 
 import '../auth/fake_auth_gateway.dart';
 import '../../helpers/a11y.dart';
@@ -234,6 +235,10 @@ void main() {
                 path: AppRoutes.onboardingPriorities,
                 builder: (_, _) => const Text('Results screen'),
               ),
+              GoRoute(
+                path: AppRoutes.signIn,
+                builder: (_, _) => const Text('Sign in screen'),
+              ),
             ],
           ),
         ),
@@ -313,20 +318,42 @@ void main() {
     expect(selected.single.properties.label, startsWith('Consistently'));
   });
 
-  testWidgets('pause covers the question until Resume', (tester) async {
+  testWidgets('the X takes a break, and Resume goes back', (tester) async {
     await open(tester);
     await tester.tap(find.text('Sometimes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(AppIcons.pauseFill));
+    await tester.tap(find.byIcon(AppIcons.x));
     await tester.pumpAndSettle();
     expect(find.text('Taking a break'), findsOneWidget);
     expect(find.textContaining('Pick up at question 1'), findsOneWidget);
-    expect(find.text('Leave for now'), findsOneWidget);
 
     await tester.tap(find.text('Resume'));
     await tester.pumpAndSettle();
     expect(find.text('Taking a break'), findsNothing);
     expect(find.text('Question 1 of 2'), findsOneWidget);
+  });
+
+  testWidgets('signing out from the break screen keeps the answers', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('Sometimes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(AppIcons.x));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in screen'), findsNothing);
+
+    await tester.tap(find.text('Save and sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in screen'), findsOneWidget);
+    expect(assessments.saved.join(','), 'id-fm1=1');
+
+    // Signing back in opens Welcome back with that answer.
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, server: {'id-fm1': 1});
+    expect(find.text('Continue questionnaire'), findsOneWidget);
+    expect(find.text('1 of 2 answered'), findsOneWidget);
+    expect(find.byType(BrandLockup), findsOneWidget);
   });
 
   testWidgets('Saved only after the server confirms; Retry when it fails', (

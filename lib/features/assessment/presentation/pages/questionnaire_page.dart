@@ -13,6 +13,7 @@ import '../../../../core/theme/app_radius.dart';
 import '../../../../core/theme/app_spacing.dart';
 import '../../../../core/theme/app_typography.dart';
 import '../../../../core/theme/theme_provider.dart';
+import '../../../../core/widgets/brand/brand_lockup.dart';
 import '../../../../core/widgets/overlays/app_bottom_sheet.dart';
 import '../../../../core/widgets/buttons/app_back_button.dart';
 import '../../../../core/widgets/buttons/app_button.dart';
@@ -303,7 +304,13 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
     _save();
   }
 
-  /// Close: the answers are already kept, so leaving is always safe. The
+  /// The X: a break first, so one tap never signs anyone out.
+  Future<void> _pause() async {
+    await _save();
+    if (mounted) setState(() => _paused = true);
+  }
+
+  /// Leaving: the answers are already kept, so it's always safe. The
   /// app has nowhere else to go until the first check-in is done, so this
   /// signs out like Not now, and signing in again resumes here.
   Future<void> _close() async {
@@ -554,6 +561,7 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
                   childName: child?.name,
                   onResume: () => setState(() => _paused = false),
                   onLeave: _close,
+                  repeat: widget.repeat,
                 )
               : flow != null && _complete
               ? _QuestionnaireComplete(
@@ -575,11 +583,7 @@ class _QuestionnairePageState extends ConsumerState<QuestionnairePage>
                   reviewing: _reviewing,
                   onClose: _reviewing && flow.isComplete
                       ? _backToSummary
-                      : _close,
-                  onPause: () async {
-                    await _save();
-                    if (mounted) setState(() => _paused = true);
-                  },
+                      : _pause,
                   onAnswer: _answer,
                   onBack: _back,
                   onNext: _next,
@@ -641,7 +645,6 @@ class _QuestionScreen extends ConsumerWidget {
   final bool finishing;
   final bool reviewing;
   final VoidCallback onClose;
-  final VoidCallback onPause;
   final ValueChanged<int> onAnswer;
   final VoidCallback onBack;
   final VoidCallback onNext;
@@ -658,7 +661,6 @@ class _QuestionScreen extends ConsumerWidget {
     required this.finishing,
     this.reviewing = false,
     required this.onClose,
-    required this.onPause,
     required this.onAnswer,
     required this.onBack,
     required this.onNext,
@@ -719,7 +721,7 @@ class _QuestionScreen extends ConsumerWidget {
                     icon: AppIcons.x,
                     semanticLabel: reviewing && flow.isComplete
                         ? 'Back to summary'
-                        : 'Close, your answers are kept',
+                        : 'Take a break, your answers are kept',
                   ),
                 ),
               ),
@@ -753,17 +755,8 @@ class _QuestionScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              SizedBox(
-                width: _headerSide,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: AppBackButton(
-                    onPressed: finishing ? null : onPause,
-                    icon: AppIcons.pauseFill,
-                    semanticLabel: 'Take a break',
-                  ),
-                ),
-              ),
+              // Keeps the title centred.
+              const SizedBox(width: _headerSide),
             ],
           ),
         ),
@@ -1446,10 +1439,6 @@ class _DashedBorder extends CustomPainter {
   bool shouldRepaint(_DashedBorder old) => old.color != color;
 }
 
-/// "Welcome back" (FT-067, V2 deck slide 3): shown when the app opens on a
-/// check-in that already has answers. Progress counts questions, never the
-/// simpler steps, and Continue lands on the saved question. Not now leaves
-/// the same way as Close.
 /// Taking a break mid-questionnaire: answers are already kept, so the
 /// parent can resume here or leave and pick up at the same question.
 class _Paused extends ConsumerWidget {
@@ -1458,11 +1447,15 @@ class _Paused extends ConsumerWidget {
   final VoidCallback onResume;
   final VoidCallback onLeave;
 
+  /// A check-in after the first goes back to Progress instead of signing out.
+  final bool repeat;
+
   const _Paused({
     required this.flow,
     required this.childName,
     required this.onResume,
     required this.onLeave,
+    required this.repeat,
   });
 
   @override
@@ -1555,7 +1548,7 @@ class _Paused extends ConsumerWidget {
               AppSpacing.space3,
             ),
             child: AppButton.tertiary(
-              label: 'Leave for now',
+              label: repeat ? 'Leave for now' : 'Save and sign out',
               expand: true,
               onPressed: onLeave,
             ),
@@ -1566,6 +1559,10 @@ class _Paused extends ConsumerWidget {
   }
 }
 
+/// "Welcome back" (FT-067, V2 deck slide 3): shown when the app opens on a
+/// check-in that already has answers. Progress counts questions, never the
+/// simpler steps, and Continue lands on the saved question. Not now leaves
+/// the same way as the break screen.
 class _WelcomeBack extends ConsumerWidget {
   final QuestionnaireFlow flow;
   final String? parentName;
@@ -1617,8 +1614,10 @@ class _WelcomeBack extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Center(child: _Seedling()),
-                const SizedBox(height: AppSpacing.space5),
+                const SizedBox(height: AppSpacing.space6),
+                // Same logo as the sign-in screen.
+                const Center(child: BrandLockup.compact()),
+                const SizedBox(height: AppSpacing.space8),
                 Semantics(
                   header: true,
                   child: Text(
@@ -1760,24 +1759,6 @@ class _WelcomeBack extends ConsumerWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// A sprout on two pebbles, drawn in the brand colours: stands in for the
-/// deck's seedling art until there's an illustration asset.
-class _Seedling extends ConsumerWidget {
-  const _Seedling();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = ref.watch(activeColorSchemeProvider);
-    return ExcludeSemantics(
-      child: SizedBox(
-        width: 160,
-        height: 160,
-        child: Icon(AppIcons.flowerLotus, size: 88, color: scheme.textPrimary),
-      ),
     );
   }
 }
