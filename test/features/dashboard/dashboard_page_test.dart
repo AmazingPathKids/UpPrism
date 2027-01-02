@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 
 import 'package:upprism/core/network/connectivity.dart';
 import 'package:upprism/features/activities/data/activity_repository.dart';
@@ -75,13 +76,67 @@ Map<String, dynamic> _payload({bool planned = true}) {
   };
 }
 
+final _pastDay = DateTime(_today.year, _today.month, _today.day - 2);
+
+/// Today in the middle of the strip, so there are past and future days
+/// whatever weekday the tests run on.
+List<Map<String, dynamic>> _stripAroundToday() => [
+  for (var i = -3; i <= 3; i++)
+    {
+      'date': _d(DateTime(_today.year, _today.month, _today.day + i, 12)),
+      'completed': 0,
+    },
+];
+
+Map<String, dynamic> _pastPayload({
+  List<Map<String, dynamic>>? picks,
+  bool extra = true,
+}) {
+  final activities =
+      picks ??
+      [_activity(1, 'Sock sorting', done: true), _activity(2, 'Cloud shapes')];
+  return {
+    ..._payload(),
+    'today': {
+      'date': _d(_pastDay),
+      'planned': activities.isNotEmpty,
+      'activities': activities,
+      'done': activities.where((a) => a['done'] as bool).length,
+      'total': activities.length,
+      'also_done': [
+        if (extra)
+          {
+            'session_id': 's-7',
+            'activity_id': 'a-7',
+            'title': 'Drum along',
+            'domain_code': 'sensory',
+            'completed_at': _pastDay
+                .add(const Duration(hours: 10))
+                .toUtc()
+                .toIso8601String(),
+          },
+      ],
+    },
+  };
+}
+
 class _FakeDashboard implements DashboardRepository {
   Map<String, dynamic> reply = _payload();
   bool fails = false;
   int reads = 0;
 
+  /// Past days asked for, and what each gives back.
+  final days = <DateTime>[];
+  Map<String, dynamic> pastReply = _pastPayload();
+  bool pastFails = false;
+
   @override
   Future<DashboardHome> home(String childId, {DateTime? day}) async {
+    if (day != null) {
+      days.add(day);
+      if (pastFails) throw Exception('offline');
+      return DashboardHome.fromJson(pastReply);
+    }
     reads++;
     if (fails) throw Exception('offline');
     return DashboardHome.fromJson(reply);
@@ -178,7 +233,10 @@ void main() {
                 GoRoute(path: '/', builder: (_, __) => const DashboardPage()),
                 GoRoute(
                   path: '/activity/:id',
-                  builder: (_, s) => Text('Activity ${s.pathParameters['id']}'),
+                  builder: (_, s) => Text(
+                    'Activity ${s.pathParameters['id']}'
+                    '${s.uri.queryParameters.containsKey('rec') ? ' linked' : ''}',
+                  ),
                 ),
               ],
             ),
@@ -221,7 +279,7 @@ void main() {
     await open(tester);
     await tester.tap(find.text('Start'));
     await tester.pumpAndSettle();
-    expect(find.text('Activity a-1'), findsOneWidget);
+    expect(find.text('Activity a-1 linked'), findsOneWidget);
   });
 
   testWidgets('recent completions sit apart, with no progress wording', (
@@ -314,5 +372,127 @@ void main() {
     final animals = tester.getTopLeft(find.text('Animal names'));
     expect(animals.dx, pair.dx);
     expect(animals.dy, greaterThan(pair.dy));
+  });
+
+  group('past days (FT-060)', () {
+    final title = DateFormat('EEEE, d MMMM').format(_pastDay);
+
+    setUp(() => repo.reply = {..._payload(), 'week': _stripAroundToday()});
+
+    Future<void> openPast(WidgetTester tester) async {
+      await tester.tap(find.text('${_pastDay.day}'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a past day shows its picks and what else was done', (
+      tester,
+    ) async {
+      await open(tester);
+      await openPast(tester);
+      expect(repo.days.single, _pastDay.add(const Duration(hours: 12)));
+      expect(find.text(title), findsOneWidget);
+      expect(find.text('2 activities done'), findsOneWidget);
+      expect(find.text('1 of 2 done'), findsOneWidget);
+      expect(find.text('Sock sorting'), findsOneWidget);
+      expect(find.text('Cloud shapes'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Drum along'), 200);
+      expect(find.text("Today's pick"), findsNothing);
+      expect(find.text('Story time together'), findsNothing);
+      expect(plan.made, 0, reason: 'looking back never makes a plan');
+    });
+
+    testWidgets('tapping today goes back', (tester) async {
+      await open(tester);
+      await openPast(tester);
+      await tester.tap(find.text('${_today.day}'));
+      await tester.pumpAndSettle();
+      expect(find.text("Today's pick"), findsOneWidget);
+      expect(find.text(title), findsNothing);
+    });
+
+    testWidgets('future days do nothing', (tester) async {
+      await open(tester);
+      final tomorrow = DateTime(_today.year, _today.month, _today.day + 1);
+      await tester.tap(find.text('${tomorrow.day}'));
+      await tester.pumpAndSettle();
+      expect(repo.days, isEmpty);
+      expect(find.text("Today's pick"), findsOneWidget);
+    });
+
+    testWidgets("a past day's activity opens without that day's pick", (
+      tester,
+    ) async {
+      await open(tester);
+      await openPast(tester);
+      await tester.ensureVisible(find.text('Cloud shapes'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cloud shapes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Activity a-2'), findsOneWidget);
+    });
+
+    testWidgets('a day with nothing says so', (tester) async {
+      repo.pastReply = _pastPayload(picks: [], extra: false);
+      await open(tester);
+      await openPast(tester);
+      expect(find.text('No activities done'), findsOneWidget);
+      expect(find.text('Nothing here for this day'), findsOneWidget);
+    });
+
+    testWidgets('a failed day offers Try again; today still opens', (
+      tester,
+    ) async {
+      repo.pastFails = true;
+      await open(tester);
+      await openPast(tester);
+      expect(find.text("Couldn't load this day"), findsOneWidget);
+      repo.pastFails = false;
+      await tester.ensureVisible(find.text('Try again'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sock sorting'), findsOneWidget);
+    });
+
+    testWidgets('finishing an activity returns to today', (tester) async {
+      await open(tester);
+      await openPast(tester);
+      repo.reply = {
+        ...repo.reply,
+        'stats': {'completed_this_week': 2, 'completed_total': 2},
+      };
+      ProviderScope.containerOf(tester.element(find.byType(DashboardPage)))
+          .invalidate(dashboardHomeProvider);
+      await tester.pumpAndSettle();
+      expect(find.text("Today's pick"), findsOneWidget);
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('accessible and fits at ${scale}x text', (tester) async {
+        mockDeviceStorage();
+        await open(tester, textScale: scale);
+        await openPast(tester);
+        expect(tester.takeException(), isNull);
+        await expectAccessible(tester);
+      });
+    }
+
+    testWidgets('screen readers hear which day is open', (tester) async {
+      final handle = tester.ensureSemantics();
+      await open(tester);
+      await openPast(tester);
+      expect(
+        tester.getSemantics(
+          find.bySemanticsLabel(DateFormat('EEEE d').format(_pastDay)),
+        ),
+        isSemantics(
+          isButton: true,
+          isSelected: true,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
+      handle.dispose();
+    });
   });
 }

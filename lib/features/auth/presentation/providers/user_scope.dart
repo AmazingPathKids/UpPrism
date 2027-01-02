@@ -26,6 +26,7 @@ void clearUserScope(Ref ref) {
   ref.invalidate(parentNotifierProvider);
   ref.invalidate(onboardingNotifierProvider);
   ref.invalidate(dashboardHomeProvider);
+  ref.invalidate(dashboardDayProvider);
   ref.invalidate(questionnaireNotifierProvider);
   ref.invalidate(questionsProvider);
   ref.invalidate(prioritySelectionNotifierProvider);

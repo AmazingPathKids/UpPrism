@@ -20,6 +20,7 @@ import '../../../../core/widgets/feedback/offline_banner.dart';
 import '../../../../core/widgets/layout/status_bar_backing.dart';
 import '../../../assessment/domain/results_sections.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../../core/widgets/cards/done_list.dart';
 import '../../../../core/widgets/cards/raised_surface.dart';
 import '../../../../core/widgets/cards/soft_glass.dart';
 import '../../../auth/presentation/widgets/auth_layout.dart';
@@ -48,6 +49,9 @@ class DashboardPage extends ConsumerStatefulWidget {
 class _DashboardPageState extends ConsumerState<DashboardPage> {
   bool _loadingChild = false;
   bool _childFailed = false;
+
+  /// The past day open from the week strip; null for today.
+  DateTime? _day;
 
   @override
   void initState() {
@@ -87,11 +91,33 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
       ref.listen(onlineProvider, (was, now) {
         if (was?.valueOrNull == false && now.valueOrNull == true) refresh();
       });
+      // Something was just finished: show it on today.
+      ref.listen(dashboardHomeProvider(child.id), (was, now) {
+        final before = was?.valueOrNull?.completedTotal;
+        final after = now.valueOrNull?.completedTotal;
+        if (_day != null && before != null && after != null && after > before) {
+          setState(() => _day = null);
+        }
+      });
       final online = ref.isOnline;
       final loaded = home.valueOrNull;
+      // A day that has left the strip (a new week) falls back to today.
+      final day =
+          loaded != null &&
+              loaded.week.any(
+                (w) =>
+                    DateUtils.isSameDay(w.$1, _day) &&
+                    w.$1.isBefore(DateUtils.dateOnly(loaded.day)),
+              )
+          ? _day
+          : null;
       body = loaded != null
           ? _Home(
               home: loaded,
+              day: day,
+              onSelectDay: (d) => setState(
+                () => _day = DateUtils.isSameDay(d, loaded.day) ? null : d,
+              ),
               offline: home.hasError || !online,
               connected: online,
               refreshing: home.isRefreshing,
@@ -110,6 +136,10 @@ class _DashboardPageState extends ConsumerState<DashboardPage> {
 
 class _Home extends ConsumerWidget {
   final DashboardHome home;
+
+  /// The past day being looked at; null for today.
+  final DateTime? day;
+  final ValueChanged<DateTime> onSelectDay;
   final bool offline;
   final bool connected;
   final bool refreshing;
@@ -117,6 +147,8 @@ class _Home extends ConsumerWidget {
 
   const _Home({
     required this.home,
+    required this.day,
+    required this.onSelectDay,
     required this.offline,
     this.connected = true,
     required this.refreshing,
@@ -143,10 +175,20 @@ class _Home extends ConsumerWidget {
       for (final r in home.recent)
         if (DateUtils.dateOnly(r.completedAt.toLocal()).isBefore(today)) r,
     ];
+    final selected = day;
+    final pastDay = selected == null
+        ? null
+        : dashboardDayProvider((childId: home.childId, day: selected));
+    final past = pastDay == null ? null : ref.watch(pastDay);
+    Future<void> refreshAll() => Future.wait([
+      onRefresh(),
+      if (pastDay != null)
+        ref.refresh(pastDay.future).then((_) {}, onError: (Object _) {}),
+    ]);
 
     return RefreshIndicator(
       color: scheme.primary,
-      onRefresh: onRefresh,
+      onRefresh: refreshAll,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         // Clears the floating tab bar.
@@ -204,7 +246,12 @@ class _Home extends ConsumerWidget {
                 const SizedBox(height: 18),
                 MediaQuery.withClampedTextScaling(
                   maxScaleFactor: 1.3,
-                  child: _WeekStrip(week: home.week, today: today),
+                  child: _WeekStrip(
+                    week: home.week,
+                    today: today,
+                    selected: selected ?? today,
+                    onSelect: onSelectDay,
+                  ),
                 ),
                 const SizedBox(height: 22),
                 // Today's pick block: a faint teal rule above, no card.
@@ -214,7 +261,9 @@ class _Home extends ConsumerWidget {
                   ),
                   child: Padding(
                     padding: const EdgeInsets.only(top: 18),
-                    child: pick == null
+                    child: selected != null
+                        ? _PastDaySummary(day: selected, home: past)
+                        : pick == null
                         ? _NoPlan(onRetry: onRefresh, busy: refreshing)
                         : _TodaysPick(activity: pick),
                   ),
@@ -227,20 +276,25 @@ class _Home extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (others.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.space6),
-                  _SectionTitle(
-                    title: 'Also for today',
-                    trailing: '${home.doneToday} of ${home.today.length} done',
-                  ),
-                  const SizedBox(height: 9),
-                  _ActivityGrid(activities: others),
-                ],
-                if (earlier.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.space5),
-                  const _SectionTitle(title: 'Recently done'),
-                  const SizedBox(height: AppSpacing.space2),
-                  _RecentList(recent: earlier, today: today),
+                if (past != null)
+                  _PastDay(home: past, onRetry: refreshAll)
+                else ...[
+                  if (others.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.space6),
+                    _SectionTitle(
+                      title: 'Also for today',
+                      trailing:
+                          '${home.doneToday} of ${home.today.length} done',
+                    ),
+                    const SizedBox(height: 9),
+                    _ActivityGrid(activities: others),
+                  ],
+                  if (earlier.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.space5),
+                    const _SectionTitle(title: 'Recently done'),
+                    const SizedBox(height: AppSpacing.space2),
+                    _DoneActivities(done: earlier, today: today),
+                  ],
                 ],
               ],
             ),
@@ -434,8 +488,15 @@ class _LevelDots extends ConsumerWidget {
 class _WeekStrip extends ConsumerWidget {
   final List<(DateTime, int)> week;
   final DateTime today;
+  final DateTime selected;
+  final ValueChanged<DateTime> onSelect;
 
-  const _WeekStrip({required this.week, required this.today});
+  const _WeekStrip({
+    required this.week,
+    required this.today,
+    required this.selected,
+    required this.onSelect,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -448,48 +509,60 @@ class _WeekStrip extends ConsumerWidget {
               builder: (context) {
                 final isToday = DateUtils.isSameDay(day, today);
                 final future = day.isAfter(today);
+                final open = DateUtils.isSameDay(day, selected);
                 final text = future ? scheme.disabledText : scheme.textPrimary;
                 return Semantics(
+                  button: true,
+                  enabled: !future,
+                  selected: open,
+                  onTap: future ? null : () => onSelect(day),
                   label:
                       '${DateFormat('EEEE d').format(day)}'
                       '${isToday ? ', today' : ''}'
                       '${done > 0 ? ', $done done' : ''}',
                   excludeSemantics: true,
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    constraints: const BoxConstraints(minHeight: 70),
-                    alignment: Alignment.center,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: AppSpacing.space2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isToday ? scheme.surface : null,
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                      border: isToday
-                          ? null
-                          : Border.all(color: scheme.hairline),
-                      boxShadow: isToday && !scheme.isDark
-                          ? AppShadows.elev2
-                          : null,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          DateFormat('E').format(day).substring(0, 2),
-                          style: AppTypography.typeCaption.copyWith(
-                            color: isToday ? scheme.primary : text,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: future ? null : () => onSelect(day),
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      constraints: const BoxConstraints(minHeight: 70),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: AppSpacing.space2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: open ? scheme.surface : null,
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
+                        // Dark has no shadow to lift the open day, so outline it.
+                        border: open && !scheme.isDark
+                            ? null
+                            : Border.all(
+                                color: open ? scheme.primary : scheme.hairline,
+                              ),
+                        boxShadow: open && !scheme.isDark
+                            ? AppShadows.elev2
+                            : null,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            DateFormat('E').format(day).substring(0, 2),
+                            style: AppTypography.typeCaption.copyWith(
+                              color: isToday ? scheme.primary : text,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${day.day}',
-                          style: AppTypography.typeNumeral.copyWith(
-                            color: text,
+                          const SizedBox(height: 3),
+                          Text(
+                            '${day.day}',
+                            style: AppTypography.typeNumeral.copyWith(
+                              color: text,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 );
@@ -497,6 +570,145 @@ class _WeekStrip extends ConsumerWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// A past day's date and how much was done, in Today's pick's place.
+class _PastDaySummary extends ConsumerWidget {
+  final DateTime day;
+  final AsyncValue<DashboardHome>? home;
+
+  const _PastDaySummary({required this.day, required this.home});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    final loaded = home?.valueOrNull;
+    final done = loaded == null
+        ? null
+        : loaded.doneToday + loaded.alsoDone.length;
+    return Semantics(
+      liveRegion: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              DateFormat('EEEE, d MMMM').format(day),
+              style: AppTypography.typeFeature.copyWith(
+                color: scheme.textPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppSpacing.space1),
+          Text(
+            switch (done) {
+              null => home?.hasError ?? false ? '' : 'Loading',
+              0 => 'No activities done',
+              1 => '1 activity done',
+              _ => '$done activities done',
+            },
+            style: AppTypography.typeLabel.copyWith(
+              color: scheme.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// What was picked for a past day, and anything else finished then.
+class _PastDay extends ConsumerWidget {
+  final AsyncValue<DashboardHome> home;
+  final Future<void> Function() onRetry;
+
+  const _PastDay({required this.home, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final loaded = home.valueOrNull;
+    if (loaded == null && home.hasError && !home.isLoading) {
+      return _PastDayNote(
+        title: "Couldn't load this day",
+        body: 'Check your connection and try again.',
+        onRetry: onRetry,
+      );
+    }
+    if (loaded == null) {
+      return const Padding(
+        padding: EdgeInsets.only(top: AppSpacing.space6),
+        child: AppSkeleton(height: 120),
+      );
+    }
+    if (loaded.today.isEmpty && loaded.alsoDone.isEmpty) {
+      return const _PastDayNote(
+        title: 'Nothing here for this day',
+        body: 'No activities were picked or done.',
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (loaded.today.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.space6),
+          _SectionTitle(
+            title: 'Picked for this day',
+            trailing: '${loaded.doneToday} of ${loaded.today.length} done',
+          ),
+          const SizedBox(height: 9),
+          _ActivityGrid(activities: loaded.today, past: true),
+        ],
+        if (loaded.alsoDone.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.space6),
+          _SectionTitle(
+            title: loaded.today.isEmpty ? 'Done this day' : 'Also done',
+          ),
+          const SizedBox(height: AppSpacing.space2),
+          _DoneActivities(done: loaded.alsoDone),
+        ],
+      ],
+    );
+  }
+}
+
+class _PastDayNote extends ConsumerWidget {
+  final String title;
+  final String body;
+  final Future<void> Function()? onRetry;
+
+  const _PastDayNote({required this.title, required this.body, this.onRetry});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scheme = ref.watch(activeColorSchemeProvider);
+    return Container(
+      margin: const EdgeInsets.only(top: AppSpacing.space6),
+      padding: const EdgeInsets.all(AppSpacing.space5),
+      decoration: _whiteCard(scheme),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: AppTypography.typeCardTitle.copyWith(
+              color: scheme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.space2),
+          Text(
+            body,
+            style: AppTypography.typeBody.copyWith(color: scheme.textSecondary),
+          ),
+          if (onRetry != null) ...[
+            const SizedBox(height: AppSpacing.space4),
+            AppButton.secondary(label: 'Try again', onPressed: onRetry),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -653,8 +865,9 @@ BoxDecoration _whiteCard(AppColorScheme scheme) => BoxDecoration(
 
 class _ActivityGrid extends StatelessWidget {
   final List<DashboardActivity> activities;
+  final bool past;
 
-  const _ActivityGrid({required this.activities});
+  const _ActivityGrid({required this.activities, this.past = false});
 
   @override
   Widget build(BuildContext context) {
@@ -667,7 +880,9 @@ class _ActivityGrid extends StatelessWidget {
           for (var i = 0; i < activities.length; i++) ...[
             if (i > 0) const SizedBox(height: AppSpacing.space3),
             // Bounded height for the Spacer inside the card.
-            IntrinsicHeight(child: _ActivityCard(activity: activities[i])),
+            IntrinsicHeight(
+              child: _ActivityCard(activity: activities[i], past: past),
+            ),
           ],
         ],
       );
@@ -681,11 +896,13 @@ class _ActivityGrid extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(child: _ActivityCard(activity: activities[i])),
+                Expanded(
+                  child: _ActivityCard(activity: activities[i], past: past),
+                ),
                 const SizedBox(width: AppSpacing.space3),
                 Expanded(
                   child: i + 1 < activities.length
-                      ? _ActivityCard(activity: activities[i + 1])
+                      ? _ActivityCard(activity: activities[i + 1], past: past)
                       : const SizedBox.shrink(),
                 ),
               ],
@@ -700,7 +917,11 @@ class _ActivityGrid extends StatelessWidget {
 class _ActivityCard extends ConsumerWidget {
   final DashboardActivity activity;
 
-  const _ActivityCard({required this.activity});
+  /// From a past day: doing it now counts for today, so it isn't linked to
+  /// that day's pick.
+  final bool past;
+
+  const _ActivityCard({required this.activity, this.past = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -724,7 +945,7 @@ class _ActivityCard extends ConsumerWidget {
           onTap: () => context.push(
             AppRoutes.activity(
               activity.activityId,
-              recommendationId: activity.recommendationId,
+              recommendationId: past ? null : activity.recommendationId,
             ),
           ),
           child: Container(
@@ -795,57 +1016,36 @@ class _ActivityCard extends ConsumerWidget {
   }
 }
 
-class _RecentList extends ConsumerWidget {
-  final List<DashboardCompletion> recent;
-  final DateTime today;
+/// Finished activities, with the day when that isn't obvious.
+class _DoneActivities extends StatelessWidget {
+  final List<DashboardCompletion> done;
 
-  const _RecentList({required this.recent, required this.today});
+  /// Set to show the day each was done.
+  final DateTime? today;
+
+  const _DoneActivities({required this.done, this.today});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final scheme = ref.watch(activeColorSchemeProvider);
-    String when(DateTime t) {
-      final d = DateUtils.dateOnly(t.toLocal());
-      final days = today.difference(d).inDays;
-      if (days == 1) return 'Yesterday';
-      return DateFormat('EEEE, d MMMM').format(d);
-    }
+  Widget build(BuildContext context) {
+    return DoneList(rows: [for (final d in done) _row(d)]);
+  }
 
-    return DecoratedBox(
-      decoration: _whiteCard(scheme),
-      child: Column(
-        children: [
-          for (var i = 0; i < recent.length; i++) ...[
-            if (i > 0) Divider(height: 1, color: scheme.hairline),
-            ListTile(
-              leading: Icon(
-                domainIcon(recent[i].domainCode),
-                color: scheme.textSecondary,
-              ),
-              title: Text(
-                recent[i].title,
-                style: AppTypography.typeLabel.copyWith(
-                  color: scheme.textPrimary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              subtitle: Text(
-                ResultsSections.nameOf(recent[i].domainCode),
-                style: AppTypography.typeCaption.copyWith(
-                  color: scheme.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              trailing: Text(
-                when(recent[i].completedAt),
-                style: AppTypography.typeCaption.copyWith(
-                  color: scheme.textSecondary,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
+  DoneListRow _row(DashboardCompletion d) {
+    final area = ResultsSections.nameOf(d.domainCode);
+    final day = DateUtils.dateOnly(d.completedAt.toLocal());
+    String? when(String format) => today == null
+        ? null
+        : today!.difference(day).inDays == 1
+        ? 'Yesterday'
+        : DateFormat(format).format(day);
+    final spoken = when('EEEE, d MMMM');
+    return DoneListRow(
+      icon: domainIcon(d.domainCode),
+      title: d.title,
+      area: area,
+      when: when('EEE d MMM'),
+      semanticLabel:
+          '${d.title}, $area, done${spoken == null ? '' : ' $spoken'}',
     );
   }
 }

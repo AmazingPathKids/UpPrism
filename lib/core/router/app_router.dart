@@ -192,6 +192,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             slidePage(state, const ChildProfilePage(editing: true)),
       ),
       GoRoute(
+        path: AppRoutes.practiceDayPattern,
+        name: 'practice-day',
+        pageBuilder: (context, state) => slidePage(
+          state,
+          PracticeDayPage(
+            day:
+                DateTime.tryParse(state.pathParameters['day']!) ??
+                DateTime.now(),
+          ),
+        ),
+      ),
+      GoRoute(
         path: AppRoutes.activityPattern,
         name: 'activity',
         pageBuilder: (context, state) => slidePage(

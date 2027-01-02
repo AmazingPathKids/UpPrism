@@ -55,6 +55,12 @@ class AppRoutes {
   static const profile = '/profile';
   static const editChild = '/child/edit';
 
+  /// One day of the practice calendar on Progress.
+  static String practiceDay(DateTime day) =>
+      '/practice/${day.year}-${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}';
+  static const practiceDayPattern = '/practice/:day';
+
   /// A repeat check-in (FT-052), outside onboarding: the questionnaire,
   /// then its results.
   static const privacy = '/privacy';

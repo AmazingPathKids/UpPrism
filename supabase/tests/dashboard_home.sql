@@ -93,14 +93,40 @@ BEGIN
         RAISE EXCEPTION 'a completion changed the scores';
     END IF;
 
-    -- 5. Bad day or offset is refused.
+    -- 5. FT-060: a past day keeps its expired picks, and lists what else was
+    -- done that day. Reading it makes no plan.
+    INSERT INTO activity_recommendations (child_id, activity_id, assessment_id,
+        domain_code, reason_code, rank_score, source, status, recommended_for_date)
+    SELECT r.child_id, r.activity_id, r.assessment_id, r.domain_code, r.reason_code,
+           r.rank_score, r.source, 'expired', current_date - 3
+    FROM activity_recommendations r
+    WHERE r.child_id = v_child AND r.recommended_for_date = current_date;
+    INSERT INTO activity_sessions (child_id, activity_id, performed_by_user_id,
+        status, started_at, completed_at)
+    VALUES (v_child, v_act, v_owner, 'completed',
+        ((current_date - 3) + time '12:00') AT TIME ZONE 'UTC' - interval '10 minutes',
+        ((current_date - 3) + time '12:00') AT TIME ZONE 'UTC');
+    v_home := dashboard_home(v_child, current_date - 3, 0);
+    IF (v_home -> 'today' ->> 'total')::int < 1
+       OR (v_home -> 'today' ->> 'done')::int <> 0
+       OR jsonb_array_length(v_home -> 'today' -> 'also_done') <> 1 THEN
+        RAISE EXCEPTION 'past day: %', v_home -> 'today';
+    END IF;
+    v_home := dashboard_home(v_child, current_date - 40, 0);
+    IF (v_home -> 'today' ->> 'planned')::boolean
+       OR EXISTS (SELECT 1 FROM activity_recommendations
+                  WHERE child_id = v_child AND recommended_for_date = current_date - 40) THEN
+        RAISE EXCEPTION 'reading a past day made a plan';
+    END IF;
+
+    -- 6. Bad day or offset is refused.
     BEGIN
         PERFORM dashboard_home(v_child, current_date + 5, 0);
         RAISE EXCEPTION 'a far day was accepted';
     EXCEPTION WHEN invalid_parameter_value THEN NULL;
     END;
 
-    -- 6. Another parent gets nothing.
+    -- 7. Another parent gets nothing.
     PERFORM set_config('request.jwt.claims',
         jsonb_build_object('sub', gen_random_uuid(), 'role', 'authenticated')::text, true);
     BEGIN
