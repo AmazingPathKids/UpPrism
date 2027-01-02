@@ -502,7 +502,7 @@ class _Row extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
-            Icon(icon, size: 22, color: scheme.textSecondary),
+            Icon(icon, size: 22, color: scheme.primary),
             const SizedBox(width: 14),
             if (stacked && valueText != null)
               Expanded(

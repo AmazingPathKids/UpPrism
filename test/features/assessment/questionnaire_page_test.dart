@@ -18,6 +18,8 @@ import 'package:upprism/features/auth/data/auth_gateway.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 import 'package:upprism/core/theme/app_icons.dart';
+import 'package:upprism/core/widgets/brand/brand_lockup.dart';
+import 'package:upprism/core/widgets/buttons/app_back_button.dart';
 
 import '../auth/fake_auth_gateway.dart';
 import '../../helpers/a11y.dart';
@@ -234,6 +236,10 @@ void main() {
                 path: AppRoutes.onboardingPriorities,
                 builder: (_, _) => const Text('Results screen'),
               ),
+              GoRoute(
+                path: AppRoutes.signIn,
+                builder: (_, _) => const Text('Sign in screen'),
+              ),
             ],
           ),
         ),
@@ -313,20 +319,42 @@ void main() {
     expect(selected.single.properties.label, startsWith('Consistently'));
   });
 
-  testWidgets('pause covers the question until Resume', (tester) async {
+  testWidgets('the X takes a break, and Resume goes back', (tester) async {
     await open(tester);
     await tester.tap(find.text('Sometimes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byIcon(AppIcons.pauseFill));
+    await tester.tap(find.byIcon(AppIcons.x));
     await tester.pumpAndSettle();
     expect(find.text('Taking a break'), findsOneWidget);
     expect(find.textContaining('Pick up at question 1'), findsOneWidget);
-    expect(find.text('Leave for now'), findsOneWidget);
 
     await tester.tap(find.text('Resume'));
     await tester.pumpAndSettle();
     expect(find.text('Taking a break'), findsNothing);
     expect(find.text('Question 1 of 2'), findsOneWidget);
+  });
+
+  testWidgets('signing out from the break screen keeps the answers', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.text('Sometimes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(AppIcons.x));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in screen'), findsNothing);
+
+    await tester.tap(find.text('Save and sign out'));
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in screen'), findsOneWidget);
+    expect(assessments.saved.join(','), 'id-fm1=1');
+
+    // Signing back in opens Welcome back with that answer.
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, server: {'id-fm1': 1});
+    expect(find.text('Continue questionnaire'), findsOneWidget);
+    expect(find.text('1 of 2 answered'), findsOneWidget);
+    expect(find.byType(BrandLockup), findsOneWidget);
   });
 
   testWidgets('Saved only after the server confirms; Retry when it fails', (
@@ -351,6 +379,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Saved'), findsOneWidget);
     expect(assessments.saved.map((s) => '$s'), ['id-fm1=1']);
+    // In the top right corner, level with the X.
+    expect(
+      tester.getCenter(find.text('Saved')).dy,
+      moreOrLessEquals(
+        tester.getCenter(find.byIcon(AppIcons.x)).dy,
+        epsilon: 2,
+      ),
+    );
   });
   testWidgets('offline keeps answers on the phone and sends on reconnect', (
     tester,
@@ -363,7 +399,8 @@ void main() {
 
     await tester.tap(find.text('Sometimes'));
     await tester.pumpAndSettle();
-    expect(find.text('Offline, kept on this phone'), findsOneWidget);
+    expect(find.text('Offline'), findsOneWidget);
+    expect(find.text('Answers kept on this phone'), findsOneWidget);
     expect(find.text('Saved'), findsNothing);
     expect(assessments.saved, isEmpty);
 
@@ -372,6 +409,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Saved'), findsOneWidget);
     expect(assessments.saved.map((s) => '$s'), ['id-fm1=1']);
+    // In the top right corner, level with the X.
+    expect(
+      tester.getCenter(find.text('Saved')).dy,
+      moreOrLessEquals(
+        tester.getCenter(find.byIcon(AppIcons.x)).dy,
+        epsilon: 2,
+      ),
+    );
   });
 
   test('sign-out cleanup drops every draft and nothing else', () async {
@@ -429,12 +474,35 @@ void main() {
       findsOneWidget,
     );
     expect(find.textContaining('find where Maya is'), findsOneWidget);
+    // The system glass button steps aside while the page is blurred.
+    AppBackButton x() => tester.widget<AppBackButton>(
+      find.ancestor(
+        of: find.byIcon(AppIcons.x),
+        matching: find.byType(AppBackButton),
+      ),
+    );
+    expect(x().underBlur, isTrue);
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
+    expect(x().underBlur, isFalse);
 
     expect(find.text('Communication works a little differently'), findsNothing);
     expect(find.text('Does Maya phrases?'), findsOneWidget);
     expect(find.text("You haven't heard this yet"), findsOneWidget);
+  });
+
+  testWidgets('Take a break before Communication opens the break screen', (
+    tester,
+  ) async {
+    await open(tester, rows: chain);
+    await tester.tap(find.text('Consistently'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Next domain'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Take a break'));
+    await tester.pumpAndSettle();
+    expect(find.text('Taking a break'), findsOneWidget);
+    expect(find.text('Sign in screen'), findsNothing);
   });
 
   testWidgets('a simpler step keeps the earlier answer locked below', (

@@ -81,6 +81,7 @@ dependencies:
   flutter_localizations:
     sdk: flutter
   material_ui: ^1.14.0
+  liquid_glass_widgets: ^1.36.0
 
 dev_dependencies:
   flutter_test:
