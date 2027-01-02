@@ -16,12 +16,14 @@ import 'package:upprism/features/auth/data/auth_gateway.dart';
 import 'package:upprism/features/auth/domain/auth_failure.dart';
 import 'package:upprism/features/profile/data/account_repository.dart';
 import 'package:upprism/features/profile/data/child_export.dart';
+import 'package:upprism/features/profile/data/practice_reminder.dart';
 import 'package:upprism/features/onboarding/domain/models/child_model.dart';
 import 'package:upprism/features/onboarding/presentation/providers/onboarding_provider.dart';
 import 'package:upprism/features/profile/presentation/pages/profile_page.dart';
 import 'package:upprism/features/progress/data/assessment_history_repository.dart';
 
 import '../auth/fake_auth_gateway.dart';
+import 'fake_calendar_gateway.dart';
 import '../../helpers/a11y.dart';
 
 class _FakeAccount implements AccountRepository {
@@ -56,6 +58,7 @@ void main() {
   late FakeAuthGateway auth;
   late _FakeAccount account;
   late _FakeExport exporter;
+  late FakeCalendarGateway calendar;
   late List<(String, Map<String, dynamic>)> shared;
   final mailed = <Uri>[];
   var mailOpens = true;
@@ -66,10 +69,13 @@ void main() {
     auth = FakeAuthGateway();
     account = _FakeAccount();
     exporter = _FakeExport();
+    calendar = FakeCalendarGateway();
     shared = [];
     final container = ProviderContainer(
       overrides: [
         childExportRepositoryProvider.overrideWithValue(exporter),
+        calendarGatewayProvider.overrideWithValue(calendar),
+        practiceOwnerProvider.overrideWithValue('user-1'),
         shareFileProvider.overrideWithValue((bytes, name, origin) async {
           shared.add((
             name,
@@ -229,6 +235,74 @@ void main() {
     );
     await tester.pump();
   }
+
+  group('Practice reminder (SCRUM-128)', () {
+    Future<void> open(WidgetTester tester) async {
+      await tester.ensureVisible(find.text('Practice reminder'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Practice reminder'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('asks only when opened, adds the slot, then turns off', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(find.text('Off'), findsOneWidget);
+      expect(calendar.asked, 0);
+
+      await open(tester);
+      expect(calendar.asked, 1);
+      expect(find.text('Family (iCloud)'), findsOneWidget);
+      expect(find.text('Turn off'), findsNothing);
+      await tester.tap(find.text('Add to calendar'));
+      await tester.pumpAndSettle();
+      expect(calendar.events.values.single.calendarId, 'family');
+      expect(calendar.events.values.single.hour, 17);
+      expect(find.text('5:00 PM'), findsOneWidget);
+
+      await open(tester);
+      await tester.tap(find.text('Turn off'));
+      await tester.pumpAndSettle();
+      expect(calendar.events, isEmpty);
+      expect(find.text('Off'), findsOneWidget);
+    });
+
+    testWidgets('changing the calendar leaves one event', (tester) async {
+      await pump(tester);
+      await open(tester);
+      await tester.tap(find.text('Add to calendar'));
+      await tester.pumpAndSettle();
+      await open(tester);
+      await tester.tap(find.byKey(const ValueKey('practice-calendar')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Work (Google)').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(calendar.events.values.single.calendarId, 'work');
+    });
+
+    testWidgets('without access it points to Settings', (tester) async {
+      await pump(tester);
+      calendar.allowed = false;
+      await open(tester);
+      expect(find.text('Add to calendar'), findsNothing);
+      await tester.tap(find.text('Open Settings'));
+      await tester.pumpAndSettle();
+      expect(calendar.settingsOpened, 1);
+    });
+
+    testWidgets('a failed add says so and stays Off', (tester) async {
+      await pump(tester);
+      await open(tester);
+      calendar.createFails = true;
+      await tester.tap(find.text('Add to calendar'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("couldn't change your calendar"), findsOne);
+      expect(calendar.events, isEmpty);
+    });
+  });
 
   group('Download data (FT-077)', () {
     Future<void> tapDownload(WidgetTester tester) async {

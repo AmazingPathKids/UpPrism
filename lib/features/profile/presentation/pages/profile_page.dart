@@ -30,7 +30,9 @@ import '../../../onboarding/domain/models/child_model.dart';
 import '../../../onboarding/presentation/providers/onboarding_provider.dart';
 import '../../../progress/data/assessment_history_repository.dart';
 import '../../data/child_export.dart';
+import '../../data/practice_reminder.dart';
 import '../widgets/delete_account_dialog.dart';
+import '../widgets/practice_reminder_sheet.dart';
 import '../../../../core/theme/app_icons.dart';
 
 // Profile tab (FT-053, spec 10.7.8/10.7.9). Bottom-nav tab, no back
@@ -115,6 +117,7 @@ class ProfilePage extends ConsumerWidget {
                             ? null
                             : () => _showPassword(context, ref, email),
                       ),
+                      const _PracticeReminderRow(),
                       _Row(
                         icon: AppIcons.sun,
                         title: 'Appearance',
@@ -202,6 +205,14 @@ class ProfilePage extends ConsumerWidget {
       builder: (_) => DeleteAccountDialog(childName: child?.name),
     );
     if (deleted != true) return;
+    // Best effort: the daily event shouldn't outlive the account.
+    try {
+      if (await ref.read(practiceReminderProvider.future) != null) {
+        await ref.read(practiceReminderProvider.notifier).turnOff();
+      }
+    } catch (e) {
+      debugPrint('Removing the practice reminder failed: $e');
+    }
     if (child != null) {
       await ref
           .read(themeNotifierProvider.notifier)
@@ -440,6 +451,7 @@ class _DownloadRowState extends ConsumerState<_DownloadRow> {
           context,
           message: ErrorCatalogue.p06.message!,
           isError: true,
+          aboveTabBar: true,
         );
       }
     } finally {
@@ -458,6 +470,46 @@ class _DownloadRowState extends ConsumerState<_DownloadRow> {
         value: _busy ? 'Preparing' : null,
         onTap: _busy ? null : _download,
       ),
+    );
+  }
+}
+
+/// The daily practice slot in the phone's calendar (SCRUM-128).
+class _PracticeReminderRow extends ConsumerStatefulWidget {
+  const _PracticeReminderRow();
+
+  @override
+  ConsumerState<_PracticeReminderRow> createState() =>
+      _PracticeReminderRowState();
+}
+
+class _PracticeReminderRowState extends ConsumerState<_PracticeReminderRow> {
+  bool _opening = false;
+
+  Future<void> _open() async {
+    if (_opening) return;
+    _opening = true;
+    try {
+      await showPracticeReminder(context, ref);
+    } finally {
+      _opening = false;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reminder = ref.watch(practiceReminderProvider);
+    final set = reminder.valueOrNull;
+    return _Row(
+      key: const ValueKey('practice-reminder'),
+      icon: AppIcons.calendarBlank,
+      title: 'Practice reminder',
+      value: set != null
+          ? TimeOfDay(hour: set.hour, minute: set.minute).format(context)
+          : reminder.isLoading
+          ? null
+          : 'Off',
+      onTap: _open,
     );
   }
 }
