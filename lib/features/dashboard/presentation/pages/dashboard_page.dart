@@ -927,7 +927,7 @@ class _ActivityCard extends ConsumerWidget {
     final scheme = ref.watch(activeColorSchemeProvider);
     final done = activity.done;
     final color = done ? scheme.onPrimary : scheme.textSecondary;
-    final text = done ? scheme.onPrimary : scheme.textPrimary;
+    final text = done ? scheme.onPrimary : scheme.primary;
     final sub = done ? scheme.onPrimary : scheme.textSecondary;
     final domain = ResultsSections.nameOf(activity.domainCode);
     final card = Semantics(
